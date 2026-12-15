@@ -6,6 +6,9 @@ public static class BuildScript
 {
     public static void BuildAndroid()
     {
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.rian.tesunity");
+        PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Android, new Texture2D[0]);
+
         string outDir = Path.Combine(Directory.GetCurrentDirectory(), "build", "Android");
         Directory.CreateDirectory(outDir);
         string apk = Path.Combine(outDir, "TesUnity.apk");
