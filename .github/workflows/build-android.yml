@@ -16,6 +16,7 @@ jobs:
         uses: RageAgainstThePixel/unity-setup@v3
         with:
           unity-version: 6000.3.30f1
+          version-file: None
           build-targets: Android
 
       - name: Activate Unity Personal license
