@@ -1,0 +1,53 @@
+# BOS KLUB — Bos Tim Bola
+
+Game manajer bola pribadi Rian (Unity 6000.3.30f1, Android ARMv7/armeabi-v7a, IL2CPP, portrait).
+Ringan dan cepat ala Super Kickoff, tapi visual + kedalaman di atasnya: markas stadion
+diorama 3D hidup, UI modern sedikit kata, pertandingan highlight mini 3D kamera siaran
++ komentar, moral/berita/sponsor/akademi/fasilitas. Tanpa online, token, dan iklan.
+
+## Fitur v0.1.0
+
+- Menu utama (Lanjut / Main Baru dengan konfirmasi)
+- Markas diorama 3D: stadion, tribun + penonton, bendera, papan iklan, akademi/klinik/kantor/mess
+- Skuad 18 pemain fiktif (posisi, rating, umur, moral), scroll ringan
+- Formasi 4-4-2 / 4-3-3 / 3-5-2 / 5-3-2 + gaya Bertahan/Seimbang/Menyerang, titik formasi visual
+- Pertandingan mini 3D ±90 detik: 22 pemain, skor + menit, komentar, taktik tengah laga,
+  ganti pemain (maks 3), kamera siaran mengikuti bola
+- Klasemen 12 klub, musim 11 pekan satu putaran, juara/promosi/degradasi, musim baru
+- Fasilitas (Stadion/Akademi/Klinik level 1–5), sponsor pilihan, berita klub
+- Dana + hadiah laga, moral berubah, save/load JSON otomatis
+
+## Data liga eksternal (`liga.json`)
+
+Data klub + pemain TIDAK dikunci di kode. Urutan baca saat start:
+
+1. `Application.persistentDataPath/liga.json` — override dari luar (paket data liga asli
+   bisa ditaruh/diganti di sini tanpa build ulang)
+2. `Assets/StreamingAssets/liga.json` — bawaan (klub/pemain fiktif)
+3. Fallback fiktif bawaan kode bila keduanya tidak valid
+
+Format singkat:
+
+```json
+{
+  "clubs": [
+    { "name": "Garuda Nusantara", "strength": 70, "r": 0.85, "g": 0.15, "b": 0.15 }
+  ],
+  "players": [
+    { "name": "Raka Pradana", "pos": "GK", "rating": 72, "age": 24, "moral": 70 }
+  ]
+}
+```
+
+Syarat valid: tepat 12 klub (klub pertama = klub pemain), pemain minimal 11
+(ideal 18: 2 GK, 6 DF, 6 MF, 4 FW). `pos` salah satu `GK/DF/MF/FW`,
+`r/g/b` warna jersey 0–1. Save lama tetap memakai data saat save dibuat;
+paket liga baru berlaku untuk Main Baru.
+
+## Build (GitHub Actions)
+
+Proyek ini siap ditaruh di subfolder `BosKlub/` repo `Kokonon295/Tes-unity-`.
+Workflow terbukti: `RageAgainstThePixel/unity-setup@v3` (`version-file: None`) +
+`activate-unity-license@v3` Personal (secrets `UNITY_USERNAME`/`UNITY_PASSWORD`) +
+`unity-action@v4` menjalankan `BuildScript.BuildAndroid`
+(project-path `BosKlub`), hasil `BosKlub/build/Android/BosKlub.apk`.

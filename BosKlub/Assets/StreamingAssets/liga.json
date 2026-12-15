@@ -1,0 +1,216 @@
+{
+  "clubs": [
+    {
+      "name": "Garuda Nusantara",
+      "strength": 70,
+      "r": 0.85,
+      "g": 0.15,
+      "b": 0.15
+    },
+    {
+      "name": "Elang Timur",
+      "strength": 74,
+      "r": 0.15,
+      "g": 0.35,
+      "b": 0.85
+    },
+    {
+      "name": "Macan Kemayoran",
+      "strength": 78,
+      "r": 0.95,
+      "g": 0.55,
+      "b": 0.1
+    },
+    {
+      "name": "Banteng Merah",
+      "strength": 72,
+      "r": 0.6,
+      "g": 0.05,
+      "b": 0.05
+    },
+    {
+      "name": "Kuda Hitam",
+      "strength": 68,
+      "r": 0.15,
+      "g": 0.15,
+      "b": 0.18
+    },
+    {
+      "name": "Singa Utara",
+      "strength": 75,
+      "r": 0.95,
+      "g": 0.8,
+      "b": 0.2
+    },
+    {
+      "name": "Harimau Selatan",
+      "strength": 71,
+      "r": 0.1,
+      "g": 0.55,
+      "b": 0.45
+    },
+    {
+      "name": "Rajawali FC",
+      "strength": 69,
+      "r": 0.45,
+      "g": 0.2,
+      "b": 0.7
+    },
+    {
+      "name": "Badak Biru",
+      "strength": 73,
+      "r": 0.1,
+      "g": 0.6,
+      "b": 0.85
+    },
+    {
+      "name": "Komodo United",
+      "strength": 67,
+      "r": 0.35,
+      "g": 0.65,
+      "b": 0.2
+    },
+    {
+      "name": "Cendrawasih SC",
+      "strength": 66,
+      "r": 0.9,
+      "g": 0.35,
+      "b": 0.6
+    },
+    {
+      "name": "Anoa City",
+      "strength": 64,
+      "r": 0.55,
+      "g": 0.4,
+      "b": 0.25
+    }
+  ],
+  "players": [
+    {
+      "name": "Raka Pradana",
+      "pos": "GK",
+      "rating": 72,
+      "age": 19,
+      "moral": 70
+    },
+    {
+      "name": "Dimas Saputra",
+      "pos": "GK",
+      "rating": 66,
+      "age": 22,
+      "moral": 70
+    },
+    {
+      "name": "Fajar Nugroho",
+      "pos": "DF",
+      "rating": 70,
+      "age": 25,
+      "moral": 70
+    },
+    {
+      "name": "Bima Aditya",
+      "pos": "DF",
+      "rating": 69,
+      "age": 28,
+      "moral": 70
+    },
+    {
+      "name": "Rizky Ramadhan",
+      "pos": "DF",
+      "rating": 71,
+      "age": 31,
+      "moral": 70
+    },
+    {
+      "name": "Agus Salim",
+      "pos": "DF",
+      "rating": 67,
+      "age": 19,
+      "moral": 70
+    },
+    {
+      "name": "Yoga Pratama",
+      "pos": "DF",
+      "rating": 65,
+      "age": 22,
+      "moral": 70
+    },
+    {
+      "name": "Ilham Akbar",
+      "pos": "DF",
+      "rating": 64,
+      "age": 25,
+      "moral": 70
+    },
+    {
+      "name": "Dedi Kurniawan",
+      "pos": "MF",
+      "rating": 73,
+      "age": 28,
+      "moral": 70
+    },
+    {
+      "name": "Eko Purnomo",
+      "pos": "MF",
+      "rating": 70,
+      "age": 31,
+      "moral": 70
+    },
+    {
+      "name": "Fikri Hidayat",
+      "pos": "MF",
+      "rating": 68,
+      "age": 19,
+      "moral": 70
+    },
+    {
+      "name": "Galih Permana",
+      "pos": "MF",
+      "rating": 67,
+      "age": 22,
+      "moral": 70
+    },
+    {
+      "name": "Hendra Wijaya",
+      "pos": "MF",
+      "rating": 65,
+      "age": 25,
+      "moral": 70
+    },
+    {
+      "name": "Irfan Maulana",
+      "pos": "MF",
+      "rating": 63,
+      "age": 28,
+      "moral": 70
+    },
+    {
+      "name": "Joko Santoso",
+      "pos": "FW",
+      "rating": 76,
+      "age": 31,
+      "moral": 70
+    },
+    {
+      "name": "Kevin Ardian",
+      "pos": "FW",
+      "rating": 72,
+      "age": 19,
+      "moral": 70
+    },
+    {
+      "name": "Lukman Hakim",
+      "pos": "FW",
+      "rating": 69,
+      "age": 22,
+      "moral": 70
+    },
+    {
+      "name": "Made Wirawan",
+      "pos": "FW",
+      "rating": 66,
+      "age": 25,
+      "moral": 70
+    }
+  ]
+}

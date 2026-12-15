@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 30
+  productGUID: 120ad871f8764b48ac4562bda0bb915e
+  companyName: Rian
+  productName: BOS KLUB
+  defaultScreenOrientation: 0
+  bundleVersion: 0.1.0
+  preloadedAssets: []
+  m_ActiveColorSpace: 1
+  applicationIdentifier:
+    Android: com.rian.bosklub
+    Standalone: com.rian.bosklub
+  buildNumber:
+    Standalone: 0
+    VisionOS: 0
+    iPhone: 0
+    tvOS: 0
+  overrideDefaultApplicationIdentifier: 1
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 24
+  AndroidTargetSdkVersion: 0
+  AndroidPreferredInstallLocation: 1
+  AndroidTargetArchitectures: 1
+  AndroidTargetDevices: 0
+  AndroidKeystoreName:
+  AndroidKeyaliasName:
+  AndroidEnableArmv9SecurityFeatures: 0
+  AndroidBuildApkPerCpuArchitecture: 0
+  AndroidIsGame: 1
+  scriptingDefineSymbols: {}
+  additionalCompilerArguments: {}
+  platformArchitecture: {}
+  scriptingBackend:
+    Android: 1
+  il2cppCompilerConfiguration: {}
+  il2cppCodeGeneration: {}
+  managedStrippingLevel: {}
+  incrementalIl2cppBuild: {}
+  apiCompatibilityLevelPerPlatform: {}
+  activeInputHandler: 0
