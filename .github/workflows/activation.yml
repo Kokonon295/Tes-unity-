@@ -6,13 +6,14 @@ jobs:
     name: Request manual activation file
     runs-on: ubuntu-latest
     steps:
-      - name: Request manual activation file
-        uses: game-ci/unity-request-activation-file@v2
-        id: getManualLicenseFile
-        with:
-          unityVersion: 6000.3.30f1
+      - name: Create manual activation file
+        run: |
+          mkdir -p alf
+          docker run --rm -v "$PWD/alf:/alf" -w /alf unityci/editor:ubuntu-6000.3.30f1-android-4 unity-editor -batchmode -nographics -createManualActivationFile -logfile /dev/stdout || true
+          ls -la alf
       - name: Upload manual activation file
         uses: actions/upload-artifact@v4
         with:
           name: Manual Activation File
-          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
+          path: alf/*.alf
+          if-no-files-found: error
