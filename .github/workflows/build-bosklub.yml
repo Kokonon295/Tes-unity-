@@ -1,0 +1,41 @@
+name: Build BOS KLUB (Unity)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Unity
+        uses: RageAgainstThePixel/unity-setup@v3
+        with:
+          unity-version: 6000.3.30f1
+          version-file: None
+          build-targets: Android
+
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v3
+        with:
+          license: Personal
+          username: ${{ secrets.UNITY_USERNAME }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Build Android APK
+        uses: RageAgainstThePixel/unity-action@v4
+        with:
+          build-target: Android
+          project-path: BosKlub
+          args: -quit -batchmode -nographics -executeMethod BuildScript.BuildAndroid
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BosKlub-APK
+          path: BosKlub/build/Android/*.apk
+          if-no-files-found: error
