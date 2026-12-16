@@ -5,7 +5,26 @@ Ringan dan cepat ala Super Kickoff, tapi visual + kedalaman di atasnya: markas s
 diorama 3D hidup, UI modern sedikit kata, pertandingan highlight mini 3D kamera siaran
 + komentar, moral/berita/sponsor/akademi/fasilitas. Tanpa online, token, dan iklan.
 
-## Fitur v0.1.0
+## Fitur v0.2.0
+
+- Visual rombak total: layar non-markas berlatar opak penuh (diorama tidak bocor),
+  sprite prosedural sudut membulat/lingkaran/gradien, palet hijau premium + emas,
+  font kontras tinggi ukuran terbaca, menu hero stadion rapi
+- Lapangan bergaris utuh: pita rumput, lingkaran tengah mulus, kotak penalti +
+  kotak kecil + titik penalti, gawang berjaring, bendera sudut
+- Pemain 3D manusiawi: kepala+rambut, jersey bergaris, lengan/kaki berporos
+  dengan animasi lari, kaos kaki+sepatu, bayangan blob; bola bercak hitam;
+  stadion 4 tribun + penonton + atap + lampu sorot + papan skor/iklan
+- Profil pemain (ketuk di skuad): atribut Kecepatan/Tembakan/Umpan/Bertahan/
+  Fisik/Mental, kebugaran, nilai pasar, gaji, kontrak
+- Latihan mingguan 5 fokus berpengaruh nyata; transfer beli/jual + nego
+  (ditolak = harga naik), skuad 14–24 dijaga; kebugaran + cedera + rotasi
+- Direksi: target musim + kepercayaan; wartawan/event pilihan sesudah laga
+- Statistik laga (penguasaan bola, tembakan, tepat sasaran), pencetak gol +
+  top skor liga, jadwal 11 pekan + riwayat hasil semua laga
+- Save v0.1.0 tetap terbaca (field baru default aman)
+
+## Fitur v0.1.0 (fondasi)
 
 - Menu utama (Lanjut / Main Baru dengan konfirmasi)
 - Markas diorama 3D: stadion, tribun + penonton, bendera, papan iklan, akademi/klinik/kantor/mess
