@@ -8,8 +8,9 @@ public static class BuildScript
     {
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.rian.bosklub");
         PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Android, new Texture2D[0]);
+        PlayerSettings.bundleVersion = "1.0.0";
 
-        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         string outDir = Path.Combine(projectRoot, "build", "Android");
         Directory.CreateDirectory(outDir);
         string apk = Path.Combine(outDir, "BosKlub.apk");

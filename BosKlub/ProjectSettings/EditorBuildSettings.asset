@@ -7,5 +7,5 @@ EditorBuildSettings:
   m_Scenes:
   - enabled: 1
     path: Assets/Scenes/Main.unity
-    guid: d9666af5923e4722a1ba97612b579bc6
+    guid: 80ada5a4fdb24dfa90592d69b3499735
   m_configObjects: {}

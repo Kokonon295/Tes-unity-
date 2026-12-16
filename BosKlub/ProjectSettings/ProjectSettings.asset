@@ -4,11 +4,11 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 30
-  productGUID: 120ad871f8764b48ac4562bda0bb915e
+  productGUID: 6452582abed747b9922d24547cd4627f
   companyName: Rian
   productName: BOS KLUB
   defaultScreenOrientation: 0
-  bundleVersion: 0.3.0
+  bundleVersion: 1.0.0
   preloadedAssets: []
   m_ActiveColorSpace: 1
   applicationIdentifier:

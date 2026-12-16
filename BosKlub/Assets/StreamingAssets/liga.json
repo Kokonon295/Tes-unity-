@@ -1,216 +1,278 @@
 {
-  "clubs": [
+  "leagues": [
     {
-      "name": "Garuda Nusantara",
-      "strength": 70,
-      "r": 0.85,
-      "g": 0.15,
-      "b": 0.15
+      "name": "Liga Nusantara",
+      "clubs": [
+        {
+          "name": "Garuda Nusantara",
+          "shortName": "GN",
+          "color": "#1D9E57",
+          "strength": 78,
+          "funds": 1120,
+          "target": 1,
+          "stadium": "Stadion Garuda",
+          "capacity": 42000,
+          "players": []
+        },
+        {
+          "name": "Anoa City",
+          "shortName": "AC",
+          "color": "#2563EB",
+          "strength": 77,
+          "funds": 1060,
+          "target": 2,
+          "stadium": "Stadion Anoa",
+          "capacity": 39500,
+          "players": []
+        },
+        {
+          "name": "Badak Biru",
+          "shortName": "BB",
+          "color": "#DC2626",
+          "strength": 76,
+          "funds": 1000,
+          "target": 3,
+          "stadium": "Stadion Badak",
+          "capacity": 37000,
+          "players": []
+        },
+        {
+          "name": "Banteng Merah",
+          "shortName": "BM",
+          "color": "#F59E0B",
+          "strength": 72,
+          "funds": 940,
+          "target": 4,
+          "stadium": "Stadion Banteng",
+          "capacity": 34500,
+          "players": []
+        },
+        {
+          "name": "Cendrawasih SC",
+          "shortName": "CS",
+          "color": "#7C3AED",
+          "strength": 71,
+          "funds": 880,
+          "target": 5,
+          "stadium": "Stadion Cendrawasih",
+          "capacity": 32000,
+          "players": []
+        },
+        {
+          "name": "Elang Timur",
+          "shortName": "ET",
+          "color": "#0891B2",
+          "strength": 70,
+          "funds": 820,
+          "target": 6,
+          "stadium": "Stadion Elang",
+          "capacity": 29500,
+          "players": []
+        },
+        {
+          "name": "Harimau Selatan",
+          "shortName": "HS",
+          "color": "#DB2777",
+          "strength": 66,
+          "funds": 760,
+          "target": 7,
+          "stadium": "Stadion Harimau",
+          "capacity": 27000,
+          "players": []
+        },
+        {
+          "name": "Komodo United",
+          "shortName": "KU",
+          "color": "#65A30D",
+          "strength": 65,
+          "funds": 700,
+          "target": 8,
+          "stadium": "Stadion Komodo",
+          "capacity": 24500,
+          "players": []
+        },
+        {
+          "name": "Kuda Hitam",
+          "shortName": "KH",
+          "color": "#EA580C",
+          "strength": 64,
+          "funds": 640,
+          "target": 9,
+          "stadium": "Stadion Kuda",
+          "capacity": 22000,
+          "players": []
+        },
+        {
+          "name": "Macan Kemayoran",
+          "shortName": "MK",
+          "color": "#0F766E",
+          "strength": 60,
+          "funds": 580,
+          "target": 10,
+          "stadium": "Stadion Macan",
+          "capacity": 19500,
+          "players": []
+        },
+        {
+          "name": "Rajawali FC",
+          "shortName": "RF",
+          "color": "#B45309",
+          "strength": 59,
+          "funds": 520,
+          "target": 10,
+          "stadium": "Stadion Rajawali",
+          "capacity": 17000,
+          "players": []
+        },
+        {
+          "name": "Singa Utara",
+          "shortName": "SU",
+          "color": "#475569",
+          "strength": 58,
+          "funds": 460,
+          "target": 10,
+          "stadium": "Stadion Singa",
+          "capacity": 14500,
+          "players": []
+        }
+      ]
     },
     {
-      "name": "Elang Timur",
-      "strength": 74,
-      "r": 0.15,
-      "g": 0.35,
-      "b": 0.85
-    },
-    {
-      "name": "Macan Kemayoran",
-      "strength": 78,
-      "r": 0.95,
-      "g": 0.55,
-      "b": 0.1
-    },
-    {
-      "name": "Banteng Merah",
-      "strength": 72,
-      "r": 0.6,
-      "g": 0.05,
-      "b": 0.05
-    },
-    {
-      "name": "Kuda Hitam",
-      "strength": 68,
-      "r": 0.15,
-      "g": 0.15,
-      "b": 0.18
-    },
-    {
-      "name": "Singa Utara",
-      "strength": 75,
-      "r": 0.95,
-      "g": 0.8,
-      "b": 0.2
-    },
-    {
-      "name": "Harimau Selatan",
-      "strength": 71,
-      "r": 0.1,
-      "g": 0.55,
-      "b": 0.45
-    },
-    {
-      "name": "Rajawali FC",
-      "strength": 69,
-      "r": 0.45,
-      "g": 0.2,
-      "b": 0.7
-    },
-    {
-      "name": "Badak Biru",
-      "strength": 73,
-      "r": 0.1,
-      "g": 0.6,
-      "b": 0.85
-    },
-    {
-      "name": "Komodo United",
-      "strength": 67,
-      "r": 0.35,
-      "g": 0.65,
-      "b": 0.2
-    },
-    {
-      "name": "Cendrawasih SC",
-      "strength": 66,
-      "r": 0.9,
-      "g": 0.35,
-      "b": 0.6
-    },
-    {
-      "name": "Anoa City",
-      "strength": 64,
-      "r": 0.55,
-      "g": 0.4,
-      "b": 0.25
-    }
-  ],
-  "players": [
-    {
-      "name": "Raka Pradana",
-      "pos": "GK",
-      "rating": 72,
-      "age": 19,
-      "moral": 70
-    },
-    {
-      "name": "Dimas Saputra",
-      "pos": "GK",
-      "rating": 66,
-      "age": 22,
-      "moral": 70
-    },
-    {
-      "name": "Fajar Nugroho",
-      "pos": "DF",
-      "rating": 70,
-      "age": 25,
-      "moral": 70
-    },
-    {
-      "name": "Bima Aditya",
-      "pos": "DF",
-      "rating": 69,
-      "age": 28,
-      "moral": 70
-    },
-    {
-      "name": "Rizky Ramadhan",
-      "pos": "DF",
-      "rating": 71,
-      "age": 31,
-      "moral": 70
-    },
-    {
-      "name": "Agus Salim",
-      "pos": "DF",
-      "rating": 67,
-      "age": 19,
-      "moral": 70
-    },
-    {
-      "name": "Yoga Pratama",
-      "pos": "DF",
-      "rating": 65,
-      "age": 22,
-      "moral": 70
-    },
-    {
-      "name": "Ilham Akbar",
-      "pos": "DF",
-      "rating": 64,
-      "age": 25,
-      "moral": 70
-    },
-    {
-      "name": "Dedi Kurniawan",
-      "pos": "MF",
-      "rating": 73,
-      "age": 28,
-      "moral": 70
-    },
-    {
-      "name": "Eko Purnomo",
-      "pos": "MF",
-      "rating": 70,
-      "age": 31,
-      "moral": 70
-    },
-    {
-      "name": "Fikri Hidayat",
-      "pos": "MF",
-      "rating": 68,
-      "age": 19,
-      "moral": 70
-    },
-    {
-      "name": "Galih Permana",
-      "pos": "MF",
-      "rating": 67,
-      "age": 22,
-      "moral": 70
-    },
-    {
-      "name": "Hendra Wijaya",
-      "pos": "MF",
-      "rating": 65,
-      "age": 25,
-      "moral": 70
-    },
-    {
-      "name": "Irfan Maulana",
-      "pos": "MF",
-      "rating": 63,
-      "age": 28,
-      "moral": 70
-    },
-    {
-      "name": "Joko Santoso",
-      "pos": "FW",
-      "rating": 76,
-      "age": 31,
-      "moral": 70
-    },
-    {
-      "name": "Kevin Ardian",
-      "pos": "FW",
-      "rating": 72,
-      "age": 19,
-      "moral": 70
-    },
-    {
-      "name": "Lukman Hakim",
-      "pos": "FW",
-      "rating": 69,
-      "age": 22,
-      "moral": 70
-    },
-    {
-      "name": "Made Wirawan",
-      "pos": "FW",
-      "rating": 66,
-      "age": 25,
-      "moral": 70
+      "name": "Liga Eropa Mini",
+      "clubs": [
+        {
+          "name": "Real Kastila",
+          "shortName": "RK",
+          "color": "#1D9E57",
+          "strength": 78,
+          "funds": 1120,
+          "target": 1,
+          "stadium": "Stadion Real",
+          "capacity": 42000,
+          "players": []
+        },
+        {
+          "name": "Atletico Sur",
+          "shortName": "AS",
+          "color": "#2563EB",
+          "strength": 77,
+          "funds": 1060,
+          "target": 2,
+          "stadium": "Stadion Atletico",
+          "capacity": 39500,
+          "players": []
+        },
+        {
+          "name": "Inter Milano",
+          "shortName": "IM",
+          "color": "#DC2626",
+          "strength": 76,
+          "funds": 1000,
+          "target": 3,
+          "stadium": "Stadion Inter",
+          "capacity": 37000,
+          "players": []
+        },
+        {
+          "name": "AC Rossoneri",
+          "shortName": "AR",
+          "color": "#F59E0B",
+          "strength": 72,
+          "funds": 940,
+          "target": 4,
+          "stadium": "Stadion AC",
+          "capacity": 34500,
+          "players": []
+        },
+        {
+          "name": "Bayern Munchenia",
+          "shortName": "BM",
+          "color": "#7C3AED",
+          "strength": 71,
+          "funds": 880,
+          "target": 5,
+          "stadium": "Stadion Bayern",
+          "capacity": 32000,
+          "players": []
+        },
+        {
+          "name": "Borussia Kuning",
+          "shortName": "BK",
+          "color": "#0891B2",
+          "strength": 70,
+          "funds": 820,
+          "target": 6,
+          "stadium": "Stadion Borussia",
+          "capacity": 29500,
+          "players": []
+        },
+        {
+          "name": "London Merah",
+          "shortName": "LM",
+          "color": "#DB2777",
+          "strength": 66,
+          "funds": 760,
+          "target": 7,
+          "stadium": "Stadion London",
+          "capacity": 27000,
+          "players": []
+        },
+        {
+          "name": "London Biru",
+          "shortName": "LB",
+          "color": "#65A30D",
+          "strength": 65,
+          "funds": 700,
+          "target": 8,
+          "stadium": "Stadion London",
+          "capacity": 24500,
+          "players": []
+        },
+        {
+          "name": "Manchester Merah",
+          "shortName": "MM",
+          "color": "#EA580C",
+          "strength": 64,
+          "funds": 640,
+          "target": 9,
+          "stadium": "Stadion Manchester",
+          "capacity": 22000,
+          "players": []
+        },
+        {
+          "name": "Merseyside FC",
+          "shortName": "MF",
+          "color": "#0F766E",
+          "strength": 60,
+          "funds": 580,
+          "target": 10,
+          "stadium": "Stadion Merseyside",
+          "capacity": 19500,
+          "players": []
+        },
+        {
+          "name": "Paris Saint",
+          "shortName": "PS",
+          "color": "#B45309",
+          "strength": 59,
+          "funds": 520,
+          "target": 10,
+          "stadium": "Stadion Paris",
+          "capacity": 17000,
+          "players": []
+        },
+        {
+          "name": "Ajax Amsterdamia",
+          "shortName": "AA",
+          "color": "#475569",
+          "strength": 58,
+          "funds": 460,
+          "target": 10,
+          "stadium": "Stadion Ajax",
+          "capacity": 14500,
+          "players": []
+        }
+      ]
     }
   ]
 }

@@ -4,7 +4,6 @@
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
-*.apk
-*.aab
-*.ulf
-*.alf
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
