@@ -5,6 +5,20 @@ Ringan dan cepat ala Super Kickoff, tapi visual + kedalaman di atasnya: markas s
 diorama 3D hidup, UI modern sedikit kata, pertandingan highlight mini 3D kamera siaran
 + komentar, moral/berita/sponsor/akademi/fasilitas. Tanpa online, token, dan iklan.
 
+## Fitur v0.3.0 (lapisan LigaFoot)
+
+- Piala Nusantara: bracket 12 klub (4 bye + babak awal, perempat, semifinal,
+  final) tersisip antar-pekan liga, hadiah + trofi, seri = adu penalti interaktif
+- Kartu kuning/merah: merah = main 10 orang, akumulasi kuning = skorsing
+- Eksekutor penalti/tendangan bebas/corner pilihan sendiri, berpengaruh ke gol
+- Asisten auto-lineup: formasi + XI terbaik vs lawan, substitusi otomatis (toggle)
+- Karier manajer: reputasi, tawaran klub lain, dipecat = tawaran klub penyelamat,
+  pindah klub dengan skuad baru, riwayat karier
+- Riwayat/arsip musim + Hall of Fame gol/assist sepanjang masa + lemari trofi
+- Pinjaman bank: batas dari stadion+reputasi, bunga 2% + cicilan tiap pekan
+- Assist + nilai pemain per laga 6,0–10,0 tampil di hasil
+- Save v0.1.0/v0.2.0 tetap terbaca
+
 ## Fitur v0.2.0
 
 - Visual rombak total: layar non-markas berlatar opak penuh (diorama tidak bocor),

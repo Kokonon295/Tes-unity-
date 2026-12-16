@@ -7,10 +7,10 @@ using UnityEngine.EventSystems;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 
-// BOS KLUB — Bos Tim Bola v0.2.0
+// BOS KLUB — Bos Tim Bola v0.3.0
 // Manajer bola pribadi: semua prosedural dari kode (primitif + uGUI),
 // tanpa aset eksternal. Satu scene, semua layar dibangun di sini.
-// v0.2.0: visual HD prosedural (sprite membulat/lingkaran/gradien, lapangan
+// v0.3.0: visual HD prosedural (sprite membulat/lingkaran/gradien, lapangan
 // bergaris utuh, pemain beranggota badan + animasi lari, stadion lengkap),
 // layar non-markas berlatar opak penuh, profil/atribut pemain, latihan,
 // transfer, kebugaran/cedera, direksi + wartawan, statistik + top skor,
@@ -32,6 +32,15 @@ public class PlayerData
     public int value;           // nilai pasar jt
     public int contractYears;   // sisa kontrak (musim)
     public string club;         // untuk pemain pasar transfer
+    // v0.3.0 lapisan LigaFoot
+    public int assists;
+    public int yellow;          // kartu kuning musim ini (akumulasi)
+    public int red;             // kartu merah musim ini
+    public int suspended;       // sisa laga skorsing
+    public int allGoals;        // gol sepanjang masa bersama kita
+    public int allAssists;
+    public float ratingSum;     // akumulasi nilai laga 6,0-10,0
+    public int ratingCount;
 }
 
 [Serializable]
@@ -49,6 +58,18 @@ public class ScorerData
     public string name;
     public string club;
     public int goals;
+    public int assists;         // v0.3.0
+}
+
+[Serializable]
+public class SeasonRecord
+{
+    public int season;
+    public string club;
+    public int position;
+    public string champion;
+    public string cupWinner;
+    public string note;
 }
 
 [Serializable]
@@ -74,7 +95,32 @@ public class SaveData
     public List<PlayerData> market = new List<PlayerData>();
     public List<ScorerData> scorers = new List<ScorerData>();
     public List<string> resultsHistory = new List<string>();
-    public int saveVersion = 2;
+    public int saveVersion = 3;
+    // v0.3.0 lapisan LigaFoot
+    public string penTaker = "";
+    public string fkTaker = "";
+    public string cornerTaker = "";
+    public bool autoSub = true;
+    public int cupRound = 0;        // 0 awal,1 perempat,2 semi,3 final,4 selesai
+    public bool cupPending = false; // laga piala kita menunggu dimainkan
+    public bool cupAlive = true;
+    public int cupOpponent = -1;
+    public List<string> cupPairs = new List<string>();   // "a-b" babak berjalan
+    public List<int> cupBye = new List<int>();            // bye babak awal
+    public List<string> cupHistory = new List<string>();
+    public string cupWinner = "";
+    public int reputation = 50;     // reputasi manajer 0..100
+    public int trophies = 0;
+    public List<string> careerHistory = new List<string>();
+    public List<SeasonRecord> seasonRecords = new List<SeasonRecord>();
+    public List<ScorerData> allTimeScorers = new List<ScorerData>();
+    public List<string> trophyCabinet = new List<string>();
+    public int pendingOfferClub = -1;
+    public int pendingOfferFunds = 0;
+    public int pendingOfferTarget = 6;
+    public bool pendingFired = false;
+    public int loanBalance = 0;     // jt
+    public int loanWeekly = 0;      // cicilan jt/pekan
 }
 
 [Serializable]
@@ -168,6 +214,15 @@ public class BosKlub : MonoBehaviour
     Text matchStatsText;
     int statPossUs, statShotsUs, statShotsThem, statOnUs, statOnThem;
     readonly List<string> matchScorers = new List<string>();
+    // v0.3.0 keadaan laga
+    bool matchIsCup;
+    int matchCardsUs, matchCardsThem, matchRedUs, matchRedThem;
+    readonly List<string> matchCards = new List<string>();
+    readonly List<PlayerData> matchAssisters = new List<PlayerData>();
+    readonly List<PlayerData> suspendedAtStart = new List<PlayerData>();
+    readonly Dictionary<string, float> matchRatings = new Dictionary<string, float>();
+    int shootUs, shootThem, shootRound;
+    string shootLog = "";
     string lastMatchSummary = "";
     string pendingSeasonNote = "";
     LeagueData league;
@@ -213,7 +268,7 @@ public class BosKlub : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (screen == "markas") ShowMenu();
-            else if (screen != "menu" && screen != "match" && screen != "result" && screen != "press")
+            else if (screen != "menu" && screen != "match" && screen != "result" && screen != "press" && screen != "offer" && screen != "shootout")
                 ShowMarkas();
         }
         bool dioramaVisible = dioramaRoot != null && dioramaRoot.activeSelf;
@@ -371,6 +426,14 @@ public class BosKlub : MonoBehaviour
         if (p.value <= 0) p.value = ValueFor(p.rating, p.age);
         if (p.contractYears <= 0) p.contractYears = 2;
         if (p.club == null) p.club = "";
+        p.assists = Mathf.Max(0, p.assists);
+        p.yellow = Mathf.Clamp(p.yellow, 0, 20);
+        p.red = Mathf.Max(0, p.red);
+        p.suspended = Mathf.Clamp(p.suspended, 0, 5);
+        p.allGoals = Mathf.Max(p.allGoals, p.goals);
+        p.allAssists = Mathf.Max(p.allAssists, p.assists);
+        p.ratingCount = Mathf.Max(0, p.ratingCount);
+        if (p.ratingSum < 0f) p.ratingSum = 0f;
     }
 
     // Jaga semua invariant data: save lama/korup tidak boleh bikin crash.
@@ -415,6 +478,36 @@ public class BosKlub : MonoBehaviour
         if (data.resultsHistory == null) data.resultsHistory = new List<string>();
         data.resultsHistory.RemoveAll(delegate (string s) { return s == null; });
         while (data.resultsHistory.Count > 90) data.resultsHistory.RemoveAt(0);
+        // v0.3.0
+        if (data.penTaker == null) data.penTaker = "";
+        if (data.fkTaker == null) data.fkTaker = "";
+        if (data.cornerTaker == null) data.cornerTaker = "";
+        data.cupRound = Mathf.Clamp(data.cupRound, 0, 4);
+        if (data.cupPairs == null) data.cupPairs = new List<string>();
+        if (data.cupBye == null) data.cupBye = new List<int>();
+        if (data.cupHistory == null) data.cupHistory = new List<string>();
+        data.cupPairs.RemoveAll(delegate (string x) { return string.IsNullOrEmpty(x); });
+        data.cupHistory.RemoveAll(delegate (string x) { return x == null; });
+        while (data.cupHistory.Count > 60) data.cupHistory.RemoveAt(0);
+        if (data.cupWinner == null) data.cupWinner = "";
+        if (data.cupOpponent < -1 || data.cupOpponent >= data.clubs.Count) data.cupOpponent = -1;
+        if (data.cupRound >= 4) { data.cupPending = false; data.cupAlive = false; }
+        data.reputation = Mathf.Clamp(data.reputation <= 0 ? 50 : data.reputation, 0, 100);
+        data.trophies = Mathf.Max(0, data.trophies);
+        if (data.careerHistory == null) data.careerHistory = new List<string>();
+        if (data.seasonRecords == null) data.seasonRecords = new List<SeasonRecord>();
+        if (data.allTimeScorers == null) data.allTimeScorers = new List<ScorerData>();
+        if (data.trophyCabinet == null) data.trophyCabinet = new List<string>();
+        data.careerHistory.RemoveAll(delegate (string x) { return x == null; });
+        data.trophyCabinet.RemoveAll(delegate (string x) { return x == null; });
+        data.seasonRecords.RemoveAll(delegate (SeasonRecord x) { return x == null; });
+        data.allTimeScorers.RemoveAll(delegate (ScorerData x) { return x == null || string.IsNullOrEmpty(x.name); });
+        if (data.pendingOfferClub < -1 || data.pendingOfferClub >= data.clubs.Count) data.pendingOfferClub = -1;
+        data.pendingOfferFunds = Mathf.Max(0, data.pendingOfferFunds);
+        data.pendingOfferTarget = Mathf.Clamp(data.pendingOfferTarget <= 0 ? 6 : data.pendingOfferTarget, 1, 12);
+        data.loanBalance = Mathf.Clamp(data.loanBalance, 0, 5000);
+        data.loanWeekly = data.loanBalance <= 0 ? 0 : Mathf.Clamp(data.loanWeekly, 10, 1000);
+        if (data.saveVersion < 3) data.saveVersion = 3;
     }
 
     SaveData NewGameData()
@@ -477,9 +570,12 @@ public class BosKlub : MonoBehaviour
             AddClub(d, "Cendrawasih SC", 66, 0.90f, 0.35f, 0.60f);
             AddClub(d, "Anoa City", 64, 0.55f, 0.40f, 0.25f);
         }
+        d.careerHistory.Add("Musim 1: mulai karier di " + (d.clubs.Count > 0 ? d.clubs[0].name : "klub"));
         SaveData keep = data;
         data = d;
         NormalizeData();
+        InitCup();
+        EnsureTakers();
         GenerateMarket();
         SaveData result = data;
         data = keep;
@@ -521,6 +617,9 @@ public class BosKlub : MonoBehaviour
                 data.saveVersion = 2;
             }
             NormalizeData();
+            if (data.cupPairs.Count == 0 && data.cupRound < 4 && string.IsNullOrEmpty(data.cupWinner))
+                InitCup();
+            EnsureTakers();
             if (data.market.Count == 0) GenerateMarket();
             lastMatchSummary = "";
             return true;
@@ -596,16 +695,18 @@ public class BosKlub : MonoBehaviour
 
     // 11 pemain inti: terbaik per posisi, cedera dilewati; bila kurang,
     // posisi lain mengisi (darurat) supaya laga selalu bisa jalan.
-    List<PlayerData> StartingXI()
+    List<PlayerData> StartingXI() { return StartingXIFor(data.formation); }
+
+    List<PlayerData> StartingXIFor(string formation)
     {
         List<PlayerData> xi = new List<PlayerData>();
-        int[] needs = FormationNeeds(data.formation);
+        int[] needs = FormationNeeds(formation);
         string[] poss = { "GK", "DF", "MF", "FW" };
         for (int k = 0; k < 4; k++)
         {
             List<PlayerData> pool = new List<PlayerData>();
             foreach (PlayerData p in data.players)
-                if (p.pos == poss[k] && p.injuredWeeks <= 0) pool.Add(p);
+                if (p.pos == poss[k] && p.injuredWeeks <= 0 && p.suspended <= 0) pool.Add(p);
             pool.Sort(delegate (PlayerData a, PlayerData b)
             { return PlayerForm(b).CompareTo(PlayerForm(a)); });
             for (int i = 0; i < needs[k] && i < pool.Count; i++) xi.Add(pool[i]);
@@ -614,7 +715,7 @@ public class BosKlub : MonoBehaviour
         {
             List<PlayerData> rest = new List<PlayerData>();
             foreach (PlayerData p in data.players)
-                if (!xi.Contains(p) && p.injuredWeeks <= 0) rest.Add(p);
+                if (!xi.Contains(p) && p.injuredWeeks <= 0 && p.suspended <= 0) rest.Add(p);
             rest.Sort(delegate (PlayerData a, PlayerData b)
             { return PlayerForm(b).CompareTo(PlayerForm(a)); });
             foreach (PlayerData p in rest)
@@ -677,6 +778,231 @@ public class BosKlub : MonoBehaviour
         if (kind == 4) v += p.age >= 28 ? 3 : p.age <= 20 ? -3 : 1;                             // fisik
         if (kind == 5) v += p.age >= 29 ? 6 : p.age <= 20 ? -5 : 1;                             // mental
         return Mathf.Clamp(v, 25, 97);
+    }
+
+
+    // ================= v0.3.0: piala, eksekutor, asisten, pinjaman =================
+
+    string CupRoundName(int r)
+    {
+        return r == 0 ? "Babak Awal" : r == 1 ? "Perempat Final" :
+               r == 2 ? "Semifinal" : r == 3 ? "FINAL" : "Selesai";
+    }
+
+    // Bracket 12 klub: 4 terkuat bye, 8 lainnya main babak awal.
+    void InitCup()
+    {
+        if (data == null || data.clubs.Count != 12) return;
+        List<int> seed = new List<int>();
+        for (int i = 0; i < 12; i++) seed.Add(i);
+        seed.Sort(delegate (int a, int b)
+        { return data.clubs[b].strength.CompareTo(data.clubs[a].strength); });
+        data.cupRound = 0;
+        data.cupAlive = true;
+        data.cupWinner = "";
+        data.cupBye = new List<int> { seed[0], seed[1], seed[2], seed[3] };
+        data.cupPairs = new List<string>
+        {
+            seed[4] + "-" + seed[11], seed[5] + "-" + seed[10],
+            seed[6] + "-" + seed[9], seed[7] + "-" + seed[8]
+        };
+        RefreshCupPending();
+    }
+
+    bool ParsePair(string pair, out int a, out int b)
+    {
+        a = -1; b = -1;
+        if (string.IsNullOrEmpty(pair)) return false;
+        string[] parts = pair.Split('-');
+        return parts.Length == 2 && int.TryParse(parts[0], out a) &&
+               int.TryParse(parts[1], out b) &&
+               a >= 0 && a < data.clubs.Count && b >= 0 && b < data.clubs.Count && a != b;
+    }
+
+    void RefreshCupPending()
+    {
+        data.cupPending = false;
+        data.cupOpponent = -1;
+        if (!data.cupAlive || data.cupRound >= 4) return;
+        foreach (string pair in data.cupPairs)
+        {
+            int a, b;
+            if (!ParsePair(pair, out a, out b)) continue;
+            if (a == 0) { data.cupOpponent = b; data.cupPending = true; }
+            if (b == 0) { data.cupOpponent = a; data.cupPending = true; }
+        }
+    }
+
+    // Piala tersisip antar-pekan: jatuh tempo sesudah pekan 2/5/8/10.
+    bool CupDueNow()
+    {
+        if (data.cupRound >= 4) return false;
+        int dueWeek = data.cupRound == 0 ? 3 : data.cupRound == 1 ? 6 :
+                      data.cupRound == 2 ? 9 : 11;
+        return data.week >= dueWeek;
+    }
+
+    int SimCupWinner(int a, int b)
+    {
+        int ga = SimGoals(data.clubs[a].strength + 1f, data.clubs[b].strength);
+        int gb = SimGoals(data.clubs[b].strength, data.clubs[a].strength + 1f);
+        data.cupHistory.Add(CupRoundName(data.cupRound) + ": " + data.clubs[a].name +
+            " " + ga + "-" + gb + " " + data.clubs[b].name +
+            (ga == gb ? " (adu penalti)" : ""));
+        if (ga != gb) return ga > gb ? a : b;
+        return rng.NextDouble() < 0.5 ? a : b;
+    }
+
+    // Selesaikan babak piala: ourWinner = hasil laga kita (-1 bila kita bye/gugur).
+    void AdvanceCup(int ourWinner)
+    {
+        List<int> winners = new List<int>();
+        foreach (string pair in data.cupPairs)
+        {
+            int a, b;
+            if (!ParsePair(pair, out a, out b)) continue;
+            if (a == 0 || b == 0)
+            {
+                if (ourWinner >= 0) winners.Add(ourWinner);
+                else winners.Add(SimCupWinner(a, b));
+            }
+            else winners.Add(SimCupWinner(a, b));
+        }
+        if (data.cupRound == 0) winners.AddRange(data.cupBye);
+        data.cupBye.Clear();
+        if (data.cupRound >= 3 || winners.Count <= 1)
+        {
+            int champ = winners.Count > 0 ? winners[0] : 0;
+            data.cupWinner = data.clubs[champ].name;
+            data.cupRound = 4;
+            data.cupPairs.Clear();
+            data.cupAlive = false;
+            data.cupPending = false;
+            data.cupOpponent = -1;
+            if (champ == 0)
+            {
+                data.trophies++;
+                data.trophyCabinet.Add("Piala Nusantara Musim " + data.season);
+                data.funds += 400;
+                data.reputation = Mathf.Clamp(data.reputation + 8, 0, 100);
+                data.news = "JUARA PIALA NUSANTARA! Trofi + hadiah Rp 400 jt untuk " +
+                            data.clubs[0].name + "!";
+            }
+            else data.news = "Piala Nusantara dimenangkan " + data.cupWinner + ".";
+            return;
+        }
+        // babak berikut: pasangan unggulan vs terlemah
+        winners.Sort(delegate (int a, int b)
+        { return data.clubs[b].strength.CompareTo(data.clubs[a].strength); });
+        data.cupPairs = new List<string>();
+        for (int i = 0; i < winners.Count / 2; i++)
+            data.cupPairs.Add(winners[i] + "-" + winners[winners.Count - 1 - i]);
+        data.cupRound++;
+        data.cupAlive = winners.Contains(0);
+        RefreshCupPending();
+    }
+
+    // Bila piala jatuh tempo tapi kita bye/gugur: simulasikan babak itu.
+    void MaybeAutoCup()
+    {
+        int guard = 0;
+        while (data.cupRound < 4 && CupDueNow() && !data.cupPending && guard++ < 5)
+            AdvanceCup(-1);
+    }
+
+    PlayerData FindPlayer(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        foreach (PlayerData p in data.players) if (p.name == name) return p;
+        return null;
+    }
+
+    PlayerData BestTaker(int kind) // 0 penalti 1 tendangan bebas 2 corner
+    {
+        PlayerData best = null; float bestScore = -1f;
+        foreach (PlayerData p in data.players)
+        {
+            if (p.pos == "GK" || p.injuredWeeks > 0 || p.suspended > 0) continue;
+            float sc = kind == 0 ? Attr(p, 1) + Attr(p, 5) * 0.5f
+                     : kind == 1 ? Attr(p, 1) * 0.6f + Attr(p, 2) * 0.6f
+                     : Attr(p, 2) + Attr(p, 0) * 0.3f;
+            if (sc > bestScore) { bestScore = sc; best = p; }
+        }
+        return best;
+    }
+
+    void EnsureTakers()
+    {
+        if (data == null || data.players.Count == 0) return;
+        if (FindPlayer(data.penTaker) == null) { PlayerData b = BestTaker(0); data.penTaker = b != null ? b.name : ""; }
+        if (FindPlayer(data.fkTaker) == null) { PlayerData b = BestTaker(1); data.fkTaker = b != null ? b.name : ""; }
+        if (FindPlayer(data.cornerTaker) == null) { PlayerData b = BestTaker(2); data.cornerTaker = b != null ? b.name : ""; }
+    }
+
+    PlayerData TakerFor(int kind)
+    {
+        EnsureTakers();
+        PlayerData p = FindPlayer(kind == 0 ? data.penTaker : kind == 1 ? data.fkTaker : data.cornerTaker);
+        if (p != null && matchXI.Contains(p)) return p;
+        PlayerData best = null;
+        foreach (PlayerData q in matchXI)
+            if (q.pos != "GK" && (best == null || Attr(q, 1) + Attr(q, 2) > Attr(best, 1) + Attr(best, 2))) best = q;
+        return best;
+    }
+
+    float XIStrength(List<PlayerData> xi)
+    {
+        if (xi.Count == 0) return 0f;
+        float sum = 0f;
+        foreach (PlayerData p in xi) sum += PlayerForm(p);
+        return sum / xi.Count;
+    }
+
+    string AssistantPick()
+    {
+        int opp = data.cupPending && CupDueNow() ? data.cupOpponent : OpponentThisWeek();
+        int oppStr = opp >= 0 && opp < data.clubs.Count ? data.clubs[opp].strength : 70;
+        string bestForm = data.formation; float bestScore = -999f;
+        foreach (string f in Formations)
+        {
+            float sc = XIStrength(StartingXIFor(f));
+            if (oppStr >= 75 && (f == "5-3-2" || f == "3-5-2")) sc += 1.2f;
+            if (oppStr <= 67 && f == "4-3-3") sc += 1.2f;
+            if (sc > bestScore) { bestScore = sc; bestForm = f; }
+        }
+        data.formation = bestForm;
+        float ours = XIStrength(StartingXI());
+        data.style = ours >= oppStr + 3 ? 2 : ours <= oppStr - 4 ? 0 : 1;
+        EnsureTakers();
+        Save();
+        return "Asisten: " + bestForm + " • " + StyleNames[data.style] +
+               " vs " + (opp >= 0 ? data.clubs[opp].name : "lawan") +
+               " (kuat " + oppStr + "). XI terbaik dipilih, cedera/skorsing dilewati.";
+    }
+
+    int LoanLimit()
+    {
+        return Mathf.Max(0, data.stadion * 300 + data.reputation * 5 - data.loanBalance);
+    }
+
+    // Cicilan + bunga tiap pekan; gagal bayar = kepercayaan turun.
+    int PayLoanWeekly()
+    {
+        if (data.loanBalance <= 0) return 0;
+        int interest = Mathf.Max(1, data.loanBalance * 2 / 100);
+        data.loanBalance += interest;
+        int due = Mathf.Min(data.loanBalance, Mathf.Max(data.loanWeekly, 20));
+        int paid = Mathf.Min(due, data.funds);
+        data.funds -= paid;
+        data.loanBalance -= paid;
+        if (paid < due)
+        {
+            data.boardTrust = Mathf.Clamp(data.boardTrust - 5, 0, 100);
+            data.news = "Cicilan pinjaman tak terbayar penuh! Direksi kecewa. Sisa utang " +
+                        MoneyText(data.loanBalance) + ".";
+        }
+        if (data.loanBalance <= 0) { data.loanBalance = 0; data.loanWeekly = 0; }
+        return paid;
     }
 
     // ================= UI helpers =================
@@ -935,7 +1261,7 @@ public class BosKlub : MonoBehaviour
         lanjut.interactable = hasSave;
         MakeButton(uiRoot, "MAIN BARU", 0.12f, 0.085f, 0.88f, 0.165f, Hijau, Putih, 58,
             delegate { ConfirmNewGame(); });
-        Label(uiRoot, "v0.2.0", 0.05f, 0.012f, 0.95f, 0.07f, 36, TeksLembut, TextAnchor.MiddleCenter, false);
+        Label(uiRoot, "v0.3.0", 0.05f, 0.012f, 0.95f, 0.07f, 36, TeksLembut, TextAnchor.MiddleCenter, false);
     }
 
     void ConfirmNewGame()
@@ -981,7 +1307,7 @@ public class BosKlub : MonoBehaviour
         Label(uiRoot, us.name, 0.13f, 0.94f, 0.66f, 1f, 52, Emas, TextAnchor.MiddleLeft, true);
         Label(uiRoot, FundsText(), 0.64f, 0.94f, 0.97f, 1f, 46, Putih, TextAnchor.MiddleRight, true);
         Label(uiRoot, "Musim " + data.season + "  •  Pekan " + data.week + "/11  •  Posisi " +
-            OurPosition() + "  •  Direksi " + data.boardTrust + "%",
+            OurPosition() + "  •  Direksi " + data.boardTrust + "%  •  Reputasi " + data.reputation,
             0.04f, 0.885f, 0.97f, 0.94f, 38, TeksLembut, TextAnchor.MiddleLeft, false);
 
         Panel(uiRoot, 0f, 0f, 1f, 0.50f, BgPanel, false);
@@ -989,26 +1315,36 @@ public class BosKlub : MonoBehaviour
         int opp = OpponentThisWeek();
         string info = "";
         if (lastMatchSummary.Length > 0) info += lastMatchSummary + "\n";
-        info += "Berikutnya: vs " + data.clubs[opp].name + " (kuat " + data.clubs[opp].strength +
-            ")  •  Latihan: " + TrainingNames[data.training];
+        MaybeAutoCup();
+        bool cupNow = data.cupPending && CupDueNow();
+        info += cupNow
+            ? "PIALA " + CupRoundName(data.cupRound) + ": vs " + data.clubs[data.cupOpponent].name +
+              " (kuat " + data.clubs[data.cupOpponent].strength + ")"
+            : "Berikutnya: vs " + data.clubs[opp].name + " (kuat " + data.clubs[opp].strength +
+              ")  •  Latihan: " + TrainingNames[data.training];
+        if (data.loanBalance > 0)
+            info += "\nUtang bank " + MoneyText(data.loanBalance) + " • cicilan " +
+                    MoneyText(data.loanWeekly) + "/pekan";
         Label(uiRoot, info, 0.04f, 0.425f, 0.96f, 0.498f, 38, Putih, TextAnchor.MiddleCenter, false);
 
         string[,] grid =
         {
             { "SKUAD", "FORMASI", "LATIHAN" },
             { "KLASEMEN", "TRANSFER", "JADWAL" },
-            { "FASILITAS", "SPONSOR", "BERITA" }
+            { "FASILITAS", "SPONSOR", "BERITA" },
+            { "PIALA", "RIWAYAT", "KARIER" }
         };
-        for (int r = 0; r < 3; r++)
+        for (int r = 0; r < 4; r++)
             for (int c = 0; c < 3; c++)
             {
                 string label = grid[r, c];
                 float x0 = 0.03f + c * 0.325f;
-                float y1 = 0.418f - r * 0.098f;
-                MakeButton(uiRoot, label, x0, y1 - 0.088f, x0 + 0.305f, y1, Hijau, Putih, 44,
+                float y1 = 0.418f - r * 0.076f;
+                MakeButton(uiRoot, label, x0, y1 - 0.067f, x0 + 0.305f, y1, Hijau, Putih, 40,
                     delegate { OpenMarkasMenu(label); });
             }
-        MakeButton(uiRoot, "MAIN LAGA", 0.03f, 0.012f, 0.97f, 0.112f, Emas, HijauGelap, 60,
+        MakeButton(uiRoot, cupNow ? "MAIN PIALA" : "MAIN LAGA",
+            0.03f, 0.012f, 0.97f, 0.102f, Emas, HijauGelap, 58,
             delegate { StartMatch(); });
     }
 
@@ -1022,6 +1358,9 @@ public class BosKlub : MonoBehaviour
         else if (label == "JADWAL") ShowSchedule();
         else if (label == "FASILITAS") ShowFacilities();
         else if (label == "SPONSOR") ShowSponsor();
+        else if (label == "PIALA") ShowCup();
+        else if (label == "RIWAYAT") ShowHistory();
+        else if (label == "KARIER") ShowCareer();
         else ShowNews();
     }
 
@@ -1057,6 +1396,7 @@ public class BosKlub : MonoBehaviour
             if (inXI) Panel(row, 0f, 0f, 0.012f, 1f, Emas, false);
             AvatarBadge(row, p, 0.025f, 0.16f, 0.135f, 0.84f);
             string status = p.injuredWeeks > 0 ? "CEDERA " + p.injuredWeeks + " pekan"
+                : p.suspended > 0 ? "SKORSING " + p.suspended + " laga"
                 : inXI ? "INTI" : "Cadangan";
             Label(row, p.name, 0.155f, 0.50f, 0.76f, 0.97f, 44, Putih, TextAnchor.MiddleLeft, true);
             Label(row, "Umur " + p.age + "  •  Moral " + p.moral + "  •  Bugar " + p.fitness +
@@ -1104,7 +1444,12 @@ public class BosKlub : MonoBehaviour
 
         CardPanel(uiRoot, 0.04f, 0.115f, 0.96f, 0.345f, Card);
         string detail =
-            "Moral " + p.moral + "  •  Kebugaran " + p.fitness + "  •  Gol musim ini " + p.goals + "\n" +
+            "Moral " + p.moral + "  •  Kebugaran " + p.fitness + "  •  Gol " + p.goals +
+            "  •  Assist " + p.assists + "\n" +
+            "Kartu kuning " + p.yellow + "  •  merah " + p.red +
+            (p.suspended > 0 ? "  •  SKORSING " + p.suspended + " laga" : "") +
+            "  •  Nilai laga " + (p.ratingCount > 0 ? (p.ratingSum / p.ratingCount).ToString("0.0") : "-") + "\n" +
+            "Sepanjang masa: " + p.allGoals + " gol, " + p.allAssists + " assist\n" +
             "Nilai pasar " + MoneyText(p.value) + "\n" +
             "Gaji " + MoneyText(p.wage) + "/pekan  •  Kontrak " + p.contractYears + " musim lagi" +
             (string.IsNullOrEmpty(p.club) ? "" : "\nKlub sekarang: " + p.club);
@@ -1176,7 +1521,7 @@ public class BosKlub : MonoBehaviour
         Header("FORMASI", delegate { ShowMarkas(); });
 
         // lapangan mini bergaris lengkap
-        RectTransform pitch = MakeRect(uiRoot, 0.07f, 0.315f, 0.93f, 0.905f);
+        RectTransform pitch = MakeRect(uiRoot, 0.07f, 0.415f, 0.93f, 0.905f);
         Image pitchImg = pitch.gameObject.AddComponent<Image>();
         pitchImg.color = new Color(0.10f, 0.48f, 0.22f);
         if (roundedSprite != null)
@@ -1265,7 +1610,7 @@ public class BosKlub : MonoBehaviour
         {
             string f = Formations[i];
             float x0 = 0.03f + i * 0.2425f;
-            MakeButton(uiRoot, f, x0, 0.218f, x0 + 0.225f, 0.292f,
+            MakeButton(uiRoot, f, x0, 0.325f, x0 + 0.225f, 0.402f,
                 data.formation == f ? Emas : Hijau,
                 data.formation == f ? HijauGelap : Putih, 48,
                 delegate { data.formation = f; Save(); ShowFormation(); });
@@ -1274,14 +1619,23 @@ public class BosKlub : MonoBehaviour
         {
             int s = i;
             float x0 = 0.03f + i * 0.325f;
-            MakeButton(uiRoot, StyleNames[i], x0, 0.118f, x0 + 0.305f, 0.198f,
+            MakeButton(uiRoot, StyleNames[i], x0, 0.240f, x0 + 0.305f, 0.315f,
                 data.style == s ? Emas : Hijau,
                 data.style == s ? HijauGelap : Putih, 46,
                 delegate { data.style = s; Save(); ShowFormation(); });
         }
-        Label(uiRoot, "Formasi " + data.formation + "  •  " + StyleNames[data.style] +
-            "  •  Kekuatan " + Mathf.RoundToInt(TeamStrength()),
-            0.04f, 0.035f, 0.96f, 0.105f, 42, Emas, TextAnchor.MiddleCenter, true);
+        MakeButton(uiRoot, "ASISTEN: SUSUN TERBAIK", 0.03f, 0.155f, 0.63f, 0.228f,
+            Emas, HijauGelap, 40, delegate { data.news = AssistantPick(); Save(); ShowFormation(); });
+        MakeButton(uiRoot, "EKSEKUTOR", 0.65f, 0.155f, 0.97f, 0.228f,
+            Hijau, Putih, 40, delegate { ShowSetPieces(); });
+        MakeButton(uiRoot, "Sub otomatis: " + (data.autoSub ? "NYALA" : "MATI"),
+            0.03f, 0.085f, 0.50f, 0.145f, data.autoSub ? HijauMuda : AbuNonaktif, Putih, 38,
+            delegate { data.autoSub = !data.autoSub; Save(); ShowFormation(); });
+        Label(uiRoot, "Formasi " + data.formation + " • " + StyleNames[data.style] +
+            " • Kuat " + Mathf.RoundToInt(TeamStrength()),
+            0.52f, 0.085f, 0.97f, 0.145f, 38, Emas, TextAnchor.MiddleCenter, true);
+        Label(uiRoot, data.news, 0.04f, 0.012f, 0.96f, 0.08f, 34, TeksLembut,
+            TextAnchor.MiddleCenter, false);
     }
 
     // ================= latihan =================
@@ -1509,7 +1863,7 @@ public class BosKlub : MonoBehaviour
                 Label(row, rank.ToString(), 0.02f, 0f, 0.11f, 1f, 44, Emas, TextAnchor.MiddleCenter, true);
                 Label(row, s.name, 0.12f, 0.45f, 0.72f, 0.97f, 42, Putih, TextAnchor.MiddleLeft, ours);
                 Label(row, s.club, 0.12f, 0.04f, 0.72f, 0.45f, 35, TeksLembut, TextAnchor.MiddleLeft, false);
-                Label(row, s.goals + " gol", 0.73f, 0f, 0.97f, 1f, 46, Emas, TextAnchor.MiddleCenter, true);
+                Label(row, s.goals + " gol\n" + s.assists + " assist", 0.73f, 0f, 0.97f, 1f, 38, Emas, TextAnchor.MiddleCenter, true);
             }
             return;
         }
@@ -1628,7 +1982,42 @@ public class BosKlub : MonoBehaviour
         FacilityRow(0.265f, "KLINIK", data.klinik,
             "Kebugaran + cedera pulih cepat", delegate { UpgradeFacility(2); });
         Label(uiRoot, "Upgrade pakai dana klub. Maks level 5.",
-            0.04f, 0.14f, 0.96f, 0.21f, 40, TeksLembut, TextAnchor.MiddleCenter, false);
+            0.04f, 0.195f, 0.96f, 0.255f, 38, TeksLembut, TextAnchor.MiddleCenter, false);
+        CardPanel(uiRoot, 0.04f, 0.025f, 0.96f, 0.19f, Card);
+        Label(uiRoot, "BANK  •  Utang " + MoneyText(data.loanBalance) +
+            "  •  Batas pinjam " + MoneyText(LoanLimit()),
+            0.07f, 0.125f, 0.93f, 0.185f, 40, Emas, TextAnchor.MiddleCenter, true);
+        Button b1 = MakeButton(uiRoot, "PINJAM 200 jt", 0.06f, 0.045f, 0.36f, 0.115f,
+            Hijau, Putih, 38, delegate { TakeLoan(200); });
+        b1.interactable = LoanLimit() >= 200;
+        Button b2 = MakeButton(uiRoot, "PINJAM 500 jt", 0.38f, 0.045f, 0.68f, 0.115f,
+            Hijau, Putih, 38, delegate { TakeLoan(500); });
+        b2.interactable = LoanLimit() >= 500;
+        Button b3 = MakeButton(uiRoot, "LUNASI", 0.70f, 0.045f, 0.94f, 0.115f,
+            Emas, HijauGelap, 38, delegate { RepayLoan(); });
+        b3.interactable = data.loanBalance > 0 && data.funds > 0;
+    }
+
+    void TakeLoan(int amount)
+    {
+        if (amount <= 0 || amount > LoanLimit()) return;
+        data.funds += amount;
+        data.loanBalance += amount;
+        data.loanWeekly = Mathf.Max(20, data.loanBalance / 10);
+        data.news = "Pinjaman bank " + MoneyText(amount) + " cair. Cicilan " +
+                    MoneyText(data.loanWeekly) + "/pekan + bunga 2%.";
+        Save(); ShowFacilities();
+    }
+
+    void RepayLoan()
+    {
+        int pay = Mathf.Min(data.loanBalance, data.funds);
+        if (pay <= 0) return;
+        data.funds -= pay;
+        data.loanBalance -= pay;
+        if (data.loanBalance <= 0) { data.loanBalance = 0; data.loanWeekly = 0; }
+        data.news = "Utang bank dibayar " + MoneyText(pay) + ". Sisa " + MoneyText(data.loanBalance) + ".";
+        Save(); ShowFacilities();
     }
 
     void FacilityRow(float y, string name, int level, string desc,
@@ -1734,6 +2123,215 @@ public class BosKlub : MonoBehaviour
             TeksLembut, TextAnchor.MiddleCenter, false);
         MakeButton(uiRoot, "KEMBALI", 0.14f, 0.055f, 0.86f, 0.145f, Hijau, Putih, 52,
             delegate { ShowMarkas(); });
+    }
+
+
+    // ================= v0.3.0 layar baru =================
+
+    void ShowCup()
+    {
+        screen = "cup";
+        OpaqueScreen();
+        Header("PIALA NUSANTARA", delegate { ShowMarkas(); });
+        MaybeAutoCup();
+        string head = data.cupRound >= 4
+            ? "Juara musim ini: " + data.cupWinner
+            : CupRoundName(data.cupRound) + (data.cupAlive ? "  •  kita masih hidup!" : "  •  kita sudah gugur");
+        Label(uiRoot, head, 0.04f, 0.862f, 0.96f, 0.92f, 44, Emas, TextAnchor.MiddleCenter, true);
+        RectTransform content = ScrollList(0.03f, 0.025f, 0.97f, 0.855f);
+        if (data.cupRound < 4)
+        {
+            RectTransform h = ScrollRow(content, 72f, Hijau, null);
+            Label(h, "BRACKET " + CupRoundName(data.cupRound).ToUpper(), 0.04f, 0f, 0.96f, 1f, 42, Putih, TextAnchor.MiddleLeft, true);
+            foreach (string pair in data.cupPairs)
+            {
+                int a, b;
+                if (!ParsePair(pair, out a, out b)) continue;
+                bool ours = a == 0 || b == 0;
+                RectTransform row = ScrollRow(content, 88f, ours ? new Color(0.35f, 0.30f, 0.08f) : Card, null);
+                Label(row, data.clubs[a].name + "  vs  " + data.clubs[b].name +
+                    (ours ? (CupDueNow() ? "   ← MAIN DI MARKAS" : "   ← tersisip antar-pekan") : ""),
+                    0.04f, 0f, 0.96f, 1f, 40, Putih, TextAnchor.MiddleLeft, ours);
+            }
+            if (data.cupRound == 0 && data.cupBye.Count > 0)
+            {
+                RectTransform row = ScrollRow(content, 88f, CardAlt, null);
+                string bye = "Bye (langsung perempat): ";
+                for (int i = 0; i < data.cupBye.Count; i++)
+                {
+                    int idx = data.cupBye[i];
+                    if (idx >= 0 && idx < data.clubs.Count)
+                        bye += (i > 0 ? ", " : "") + data.clubs[idx].name;
+                }
+                Label(row, bye, 0.04f, 0f, 0.96f, 1f, 36, TeksLembut, TextAnchor.MiddleLeft, false);
+            }
+        }
+        RectTransform h2 = ScrollRow(content, 72f, Hijau, null);
+        Label(h2, "HASIL PIALA", 0.04f, 0f, 0.96f, 1f, 42, Putih, TextAnchor.MiddleLeft, true);
+        if (data.cupHistory.Count == 0)
+        {
+            RectTransform row = ScrollRow(content, 84f, Card, null);
+            Label(row, "Belum ada laga piala. Babak awal tersisip sesudah pekan 2.", 0.04f, 0f, 0.96f, 1f, 38, TeksLembut, TextAnchor.MiddleLeft, false);
+        }
+        for (int i = data.cupHistory.Count - 1; i >= 0; i--)
+        {
+            RectTransform row = ScrollRow(content, 80f, CardAlt, null);
+            Label(row, data.cupHistory[i], 0.04f, 0f, 0.96f, 1f, 38, Putih, TextAnchor.MiddleLeft, false);
+        }
+        if (data.trophyCabinet.Count > 0)
+        {
+            RectTransform h3 = ScrollRow(content, 72f, Hijau, null);
+            Label(h3, "LEMARI TROFI", 0.04f, 0f, 0.96f, 1f, 42, Emas, TextAnchor.MiddleLeft, true);
+            foreach (string t in data.trophyCabinet)
+            {
+                RectTransform row = ScrollRow(content, 80f, Card, null);
+                Label(row, "🏆 " + t, 0.04f, 0f, 0.96f, 1f, 40, Emas, TextAnchor.MiddleLeft, true);
+            }
+        }
+    }
+
+    void ShowHistory()
+    {
+        screen = "history";
+        OpaqueScreen();
+        Header("RIWAYAT & HALL OF FAME", delegate { ShowMarkas(); });
+        RectTransform content = ScrollList(0.03f, 0.025f, 0.97f, 0.91f);
+        RectTransform h = ScrollRow(content, 72f, Hijau, null);
+        Label(h, "ARSIP MUSIM", 0.04f, 0f, 0.96f, 1f, 42, Putih, TextAnchor.MiddleLeft, true);
+        if (data.seasonRecords.Count == 0)
+        {
+            RectTransform row = ScrollRow(content, 84f, Card, null);
+            Label(row, "Musim pertama sedang berjalan. Arsip terisi tiap musim selesai.", 0.04f, 0f, 0.96f, 1f, 38, TeksLembut, TextAnchor.MiddleLeft, false);
+        }
+        for (int i = data.seasonRecords.Count - 1; i >= 0; i--)
+        {
+            SeasonRecord r = data.seasonRecords[i];
+            RectTransform row = ScrollRow(content, 118f, Card, null);
+            Label(row, "Musim " + r.season + " • " + r.club + " finis #" + r.position,
+                0.04f, 0.52f, 0.96f, 0.97f, 40, Putih, TextAnchor.MiddleLeft, true);
+            Label(row, "Juara liga: " + r.champion + " • Piala: " + r.cupWinner + "\n" + r.note,
+                0.04f, 0.04f, 0.96f, 0.52f, 35, TeksLembut, TextAnchor.MiddleLeft, false);
+        }
+        RectTransform h2 = ScrollRow(content, 72f, Hijau, null);
+        Label(h2, "HALL OF FAME — GOL SEPANJANG MASA", 0.04f, 0f, 0.96f, 1f, 42, Emas, TextAnchor.MiddleLeft, true);
+        List<ScorerData> hall = new List<ScorerData>(data.allTimeScorers);
+        hall.Sort(delegate (ScorerData a, ScorerData b)
+        {
+            if (a.goals != b.goals) return b.goals.CompareTo(a.goals);
+            return b.assists.CompareTo(a.assists);
+        });
+        if (hall.Count == 0)
+        {
+            RectTransform row = ScrollRow(content, 84f, Card, null);
+            Label(row, "Belum ada legenda. Cetak gol pertamamu!", 0.04f, 0f, 0.96f, 1f, 38, TeksLembut, TextAnchor.MiddleLeft, false);
+        }
+        int rank = 0;
+        foreach (ScorerData s in hall)
+        {
+            if (++rank > 15) break;
+            RectTransform row = ScrollRow(content, 92f, rank == 1 ? new Color(0.35f, 0.30f, 0.08f) : Card, null);
+            Label(row, rank + ". " + s.name + " (" + s.club + ")", 0.04f, 0f, 0.68f, 1f, 40, Putih, TextAnchor.MiddleLeft, rank == 1);
+            Label(row, s.goals + " gol • " + s.assists + " ast", 0.68f, 0f, 0.97f, 1f, 38, Emas, TextAnchor.MiddleCenter, true);
+        }
+        if (data.trophyCabinet.Count > 0)
+        {
+            RectTransform h3 = ScrollRow(content, 72f, Hijau, null);
+            Label(h3, "TROFI KLUB (" + data.trophies + ")", 0.04f, 0f, 0.96f, 1f, 42, Emas, TextAnchor.MiddleLeft, true);
+            foreach (string t in data.trophyCabinet)
+            {
+                RectTransform row = ScrollRow(content, 80f, CardAlt, null);
+                Label(row, "🏆 " + t, 0.04f, 0f, 0.96f, 1f, 40, Emas, TextAnchor.MiddleLeft, true);
+            }
+        }
+    }
+
+    void ShowCareer()
+    {
+        screen = "career";
+        OpaqueScreen();
+        Header("KARIER MANAJER", delegate { ShowMarkas(); });
+        CardPanel(uiRoot, 0.04f, 0.66f, 0.96f, 0.91f, Card);
+        Label(uiRoot, "Bos " + data.clubs[0].name, 0.08f, 0.835f, 0.92f, 0.90f, 52, Emas, TextAnchor.MiddleCenter, true);
+        Label(uiRoot, "Reputasi " + data.reputation + "/100  •  Trofi " + data.trophies +
+            "\nKepercayaan direksi " + data.boardTrust + "%  •  Target " + data.boardTarget + " besar" +
+            "\nDana " + FundsText() + (data.loanBalance > 0 ? "  •  Utang " + MoneyText(data.loanBalance) : ""),
+            0.08f, 0.685f, 0.92f, 0.835f, 42, Putih, TextAnchor.MiddleCenter, false);
+        BarMeter(uiRoot, 0.10f, 0.615f, 0.90f, 0.645f, data.reputation / 100f, Emas);
+        Label(uiRoot, "Reputasi manajer — naik dari hasil + trofi, membuka tawaran klub besar.",
+            0.04f, 0.565f, 0.96f, 0.61f, 36, TeksLembut, TextAnchor.MiddleCenter, false);
+        if (data.pendingOfferClub > 0)
+            MakeButton(uiRoot, "LIHAT TAWARAN KLUB", 0.10f, 0.485f, 0.90f, 0.555f,
+                Emas, HijauGelap, 44, delegate { ShowOffer(); });
+        RectTransform content = ScrollList(0.03f, 0.025f, 0.97f, data.pendingOfferClub > 0 ? 0.465f : 0.55f);
+        RectTransform h = ScrollRow(content, 72f, Hijau, null);
+        Label(h, "RIWAYAT KARIER", 0.04f, 0f, 0.96f, 1f, 42, Putih, TextAnchor.MiddleLeft, true);
+        if (data.careerHistory.Count == 0)
+        {
+            RectTransform row = ScrollRow(content, 84f, Card, null);
+            Label(row, "Karier baru dimulai.", 0.04f, 0f, 0.96f, 1f, 38, TeksLembut, TextAnchor.MiddleLeft, false);
+        }
+        for (int i = data.careerHistory.Count - 1; i >= 0; i--)
+        {
+            RectTransform row = ScrollRow(content, 84f, CardAlt, null);
+            Label(row, data.careerHistory[i], 0.04f, 0f, 0.96f, 1f, 38, Putih, TextAnchor.MiddleLeft, false);
+        }
+    }
+
+    void ShowSetPieces()
+    {
+        screen = "setpieces";
+        OpaqueScreen();
+        Header("EKSEKUTOR BOLA MATI", delegate { ShowFormation(); });
+        EnsureTakers();
+        Label(uiRoot, "Ketuk pemain untuk menjadikannya eksekutor. Atribut eksekutor berpengaruh ke peluang gol.",
+            0.05f, 0.835f, 0.95f, 0.915f, 38, TeksLembut, TextAnchor.MiddleCenter, false);
+        string[] kinds = { "PENALTI", "TENDANGAN BEBAS", "CORNER" };
+        string[] current = { data.penTaker, data.fkTaker, data.cornerTaker };
+        for (int k = 0; k < 3; k++)
+        {
+            int kind = k;
+            float x0 = 0.03f + k * 0.325f;
+            CardPanel(uiRoot, x0, 0.725f, x0 + 0.305f, 0.825f, Card);
+            Label(uiRoot, kinds[k], x0 + 0.01f, 0.775f, x0 + 0.295f, 0.82f, 34, Emas, TextAnchor.MiddleCenter, true);
+            Label(uiRoot, ShortName(current[k]), x0 + 0.01f, 0.73f, x0 + 0.295f, 0.775f, 40, Putih, TextAnchor.MiddleCenter, true);
+            MakeButton(uiRoot, "OTOMATIS", x0, 0.665f, x0 + 0.305f, 0.718f, Hijau, Putih, 36,
+                delegate
+                {
+                    PlayerData b = BestTaker(kind);
+                    if (b != null) SetTaker(kind, b.name);
+                    Save(); ShowSetPieces();
+                });
+        }
+        RectTransform content = ScrollList(0.03f, 0.025f, 0.97f, 0.655f);
+        List<PlayerData> sorted = new List<PlayerData>(data.players);
+        sorted.Sort(delegate (PlayerData a, PlayerData b)
+        { return (Attr(b, 1) + Attr(b, 2)).CompareTo(Attr(a, 1) + Attr(a, 2)); });
+        foreach (PlayerData p in sorted)
+        {
+            if (p.pos == "GK") continue;
+            PlayerData player = p;
+            RectTransform row = ScrollRow(content, 96f, Card, null);
+            AvatarBadge(row, p, 0.025f, 0.14f, 0.125f, 0.86f);
+            Label(row, p.name, 0.145f, 0.48f, 0.55f, 0.95f, 40, Putih, TextAnchor.MiddleLeft, true);
+            Label(row, "Tembak " + Attr(p, 1) + " • Umpan " + Attr(p, 2), 0.145f, 0.05f, 0.55f, 0.48f, 34, TeksLembut, TextAnchor.MiddleLeft, false);
+            string[] tags = { "PEN", "FK", "CK" };
+            for (int k = 0; k < 3; k++)
+            {
+                int kind = k;
+                bool active = current[k] == p.name;
+                float bx = 0.56f + k * 0.145f;
+                MakeButton(row, tags[k], bx, 0.18f, bx + 0.13f, 0.82f,
+                    active ? Emas : Hijau, active ? HijauGelap : Putih, 36,
+                    delegate { SetTaker(kind, player.name); Save(); ShowSetPieces(); });
+            }
+        }
+    }
+
+    void SetTaker(int kind, string name)
+    {
+        if (kind == 0) data.penTaker = name;
+        else if (kind == 1) data.fkTaker = name;
+        else data.cornerTaker = name;
     }
 
     // ================= 3D: material & primitif =================
@@ -2212,7 +2810,9 @@ public class BosKlub : MonoBehaviour
     {
         if (data == null || matchRunning) return;
         screen = "match";
-        opponentIdx = OpponentThisWeek();
+        MaybeAutoCup();
+        matchIsCup = data.cupPending && CupDueNow() && data.cupOpponent > 0;
+        opponentIdx = matchIsCup ? data.cupOpponent : OpponentThisWeek();
         scoreUs = 0; scoreThem = 0;
         matchMinute = 0f;
         subsLeft = 3;
@@ -2222,6 +2822,13 @@ public class BosKlub : MonoBehaviour
         statPossUs = 50;
         statShotsUs = statShotsThem = statOnUs = statOnThem = 0;
         matchScorers.Clear();
+        matchCards.Clear();
+        matchAssisters.Clear();
+        matchRatings.Clear();
+        matchCardsUs = matchCardsThem = matchRedUs = matchRedThem = 0;
+        suspendedAtStart.Clear();
+        foreach (PlayerData p in data.players) if (p.suspended > 0) suspendedAtStart.Add(p);
+        EnsureTakers();
         matchXI.Clear();
         foreach (PlayerData p in StartingXI()) matchXI.Add(p);
 
@@ -2244,7 +2851,8 @@ public class BosKlub : MonoBehaviour
         matchStatsText = Label(uiRoot, "", 0.03f, 0.168f, 0.97f, 0.212f, 36, Emas,
             TextAnchor.MiddleCenter, true);
         matchCommentText = Label(uiRoot,
-            "Kick-off! " + data.clubs[0].name + " vs " + data.clubs[opponentIdx].name,
+            (matchIsCup ? "PIALA " + CupRoundName(data.cupRound) + " — Kick-off! " : "Kick-off! ") +
+            data.clubs[0].name + " vs " + data.clubs[opponentIdx].name,
             0.04f, 0.105f, 0.96f, 0.168f, 42, Putih, TextAnchor.MiddleCenter, false);
         MakeButton(uiRoot, "MENYERANG", 0.03f, 0.018f, 0.34f, 0.095f, Merah, Putih, 42,
             delegate { data.style = 2; Comment("Instruksi: menyerang habis-habisan!"); });
@@ -2322,7 +2930,8 @@ public class BosKlub : MonoBehaviour
         if (matchStatsText == null) return;
         matchStatsText.text = "Bola " + statPossUs + "%-" + (100 - statPossUs) +
             "%  •  Tembakan " + statShotsUs + "-" + statShotsThem +
-            "  •  Tepat " + statOnUs + "-" + statOnThem;
+            "  •  Kartu " + matchCardsUs + "-" + matchCardsThem +
+            (matchRedUs + matchRedThem > 0 ? "  •  Merah " + matchRedUs + "-" + matchRedThem : "");
     }
 
     void MakeSub()
@@ -2336,7 +2945,7 @@ public class BosKlub : MonoBehaviour
         PlayerData fresh = null;
         if (tired != null)
             foreach (PlayerData p in data.players)
-                if (!matchXI.Contains(p) && p.injuredWeeks <= 0 && p.pos == tired.pos &&
+                if (!matchXI.Contains(p) && p.injuredWeeks <= 0 && p.suspended <= 0 && p.pos == tired.pos &&
                     (fresh == null || PlayerForm(p) > PlayerForm(fresh)))
                     fresh = p;
         if (tired == null || fresh == null)
@@ -2439,6 +3048,14 @@ public class BosKlub : MonoBehaviour
         if (eventTimer <= 0f)
         {
             eventTimer = 3.2f + (float)rng.NextDouble() * 3.2f;
+            if (data.autoSub && matchMinute >= 58f && subsLeft > 0)
+            {
+                PlayerData tired = null;
+                foreach (PlayerData p in matchXI)
+                    if (p.pos != "GK" && p.fitness - matchMinute * 0.28f < 42f &&
+                        (tired == null || p.fitness < tired.fitness)) tired = p;
+                if (tired != null) { MakeSub(); UpdateStatsText(); return; }
+            }
             MatchEvent();
         }
     }
@@ -2452,12 +3069,14 @@ public class BosKlub : MonoBehaviour
             if (data.style == 0) s -= 1.6f;
             if (data.training == 0) s += 2.2f;   // latihan menyerang
             if (data.training == 4) s -= 0.6f;   // istirahat
+            s -= matchRedUs * 4.5f;              // main 10 orang
             return s;
         }
         float t = data.clubs[opponentIdx].strength;
         if (data.style == 0) t -= 2.2f;
         if (data.style == 2) t += 1.6f;
         if (data.training == 1) t -= 2.2f;       // latihan bertahan
+        t -= matchRedThem * 4.5f;
         return t;
     }
 
@@ -2474,13 +3093,187 @@ public class BosKlub : MonoBehaviour
         return pool[rng.Next(pool.Count)];
     }
 
-    void RecordScorer(string name, string club)
+    void RecordScorer(string name, string club) { RecordScorer(name, club, false); }
+
+    void RecordScorer(string name, string club, bool assist)
     {
+        bool found = false;
         foreach (ScorerData s in data.scorers)
-            if (s.name == name && s.club == club) { s.goals++; return; }
-        ScorerData ns = new ScorerData();
-        ns.name = name; ns.club = club; ns.goals = 1;
-        data.scorers.Add(ns);
+            if (s.name == name && s.club == club)
+            { if (assist) s.assists++; else s.goals++; found = true; break; }
+        if (!found)
+        {
+            ScorerData ns = new ScorerData();
+            ns.name = name; ns.club = club;
+            if (assist) ns.assists = 1; else ns.goals = 1;
+            data.scorers.Add(ns);
+        }
+        if (club == data.clubs[0].name)
+        {
+            bool foundAll = false;
+            foreach (ScorerData s in data.allTimeScorers)
+                if (s.name == name)
+                { if (assist) s.assists++; else s.goals++; s.club = club; foundAll = true; break; }
+            if (!foundAll)
+            {
+                ScorerData ns = new ScorerData();
+                ns.name = name; ns.club = club;
+                if (assist) ns.assists = 1; else ns.goals = 1;
+                data.allTimeScorers.Add(ns);
+            }
+        }
+    }
+
+    void BumpRating(PlayerData p, float delta)
+    {
+        if (p == null) return;
+        float cur;
+        if (!matchRatings.TryGetValue(p.name, out cur)) cur = 6.5f;
+        matchRatings[p.name] = Mathf.Clamp(cur + delta, 6.0f, 10.0f);
+    }
+
+    PlayerData PickAssister(PlayerData scorer)
+    {
+        List<PlayerData> pool = new List<PlayerData>();
+        foreach (PlayerData p in matchXI)
+        {
+            if (p == scorer || p.pos == "GK") continue;
+            int w = p.pos == "MF" ? 4 : p.pos == "FW" ? 3 : 1;
+            for (int i = 0; i < w; i++) pool.Add(p);
+        }
+        return pool.Count > 0 ? pool[rng.Next(pool.Count)] : null;
+    }
+
+    void OurGoal(PlayerData scorer, string how)
+    {
+        scoreUs++; statShotsUs++; statOnUs++;
+        string scorerName = scorer != null ? scorer.name : "Pemain kita";
+        if (scorer != null) { scorer.goals++; scorer.allGoals++; BumpRating(scorer, 0.8f); }
+        RecordScorer(scorerName, data.clubs[0].name);
+        string assistText = "";
+        if (rng.NextDouble() < 0.75)
+        {
+            PlayerData ast = PickAssister(scorer);
+            if (ast != null)
+            {
+                ast.assists++; ast.allAssists++;
+                RecordScorer(ast.name, data.clubs[0].name, true);
+                BumpRating(ast, 0.5f);
+                assistText = " Assist " + ast.name + ".";
+            }
+        }
+        matchScorers.Add(scorerName + " " + Mathf.FloorToInt(matchMinute) + "'");
+        Comment("GOOOL! " + scorerName + " " + how + " untuk " + data.clubs[0].name + "!" + assistText);
+        ResetKickoff(false);
+        UpdateScoreText();
+    }
+
+    void TheirGoal(string how)
+    {
+        scoreThem++; statShotsThem++; statOnThem++;
+        string scorerName = OpponentScorerName();
+        RecordScorer(scorerName, data.clubs[opponentIdx].name);
+        if (rng.NextDouble() < 0.7)
+            RecordScorer(OpponentScorerName(), data.clubs[opponentIdx].name, true);
+        matchScorers.Add(scorerName + " " + Mathf.FloorToInt(matchMinute) + "'");
+        Comment("Gol " + scorerName + " " + how + " untuk " + data.clubs[opponentIdx].name + ". Ayo balas!");
+        ResetKickoff(true);
+        UpdateScoreText();
+    }
+
+    void CardEvent(bool us)
+    {
+        double foulBias = data.style == 2 ? 0.35 : data.style == 0 ? 0.2 : 0.25;
+        if (us)
+        {
+            List<PlayerData> pool = new List<PlayerData>();
+            foreach (PlayerData p in matchXI)
+            {
+                int w = p.pos == "DF" ? 4 : p.pos == "MF" ? 3 : p.pos == "FW" ? 1 : 0;
+                for (int i = 0; i < w; i++) pool.Add(p);
+            }
+            if (pool.Count == 0) return;
+            PlayerData p = pool[rng.Next(pool.Count)];
+            bool secondYellow = matchCards.Contains(p.name);
+            bool directRed = rng.NextDouble() < 0.10 + foulBias * 0.1;
+            matchCardsUs++;
+            if (secondYellow || directRed)
+            {
+                p.red++; p.suspended = Mathf.Max(p.suspended, 1);
+                matchRedUs++;
+                BumpRating(p, -1.5f);
+                matchXI.Remove(p);
+                Comment("KARTU MERAH! " + p.name + (secondYellow ? " kuning kedua" : " pelanggaran keras") +
+                        ". Kita main " + (11 - matchRedUs) + " orang!");
+            }
+            else
+            {
+                p.yellow++;
+                matchCards.Add(p.name);
+                BumpRating(p, -0.4f);
+                if (p.yellow >= 3) { p.suspended = Mathf.Max(p.suspended, 1); p.yellow = 0; }
+                Comment("Kartu kuning untuk " + p.name + " (pelanggaran taktis)." +
+                        (p.suspended > 0 ? " Akumulasi: skorsing laga berikut!" : ""));
+            }
+        }
+        else
+        {
+            string name = OpponentScorerName();
+            matchCardsThem++;
+            if (rng.NextDouble() < 0.14)
+            {
+                matchRedThem++;
+                Comment("KARTU MERAH untuk " + name + " (" + data.clubs[opponentIdx].name +
+                        ")! Lawan main " + (11 - matchRedThem) + " orang, manfaatkan!");
+            }
+            else Comment("Kartu kuning untuk " + name + " (" + data.clubs[opponentIdx].name + ").");
+        }
+        UpdateStatsText();
+    }
+
+    void SetPieceEvent(bool us)
+    {
+        int kind = rng.Next(0, 3); // 0 penalti 1 tendangan bebas 2 corner
+        if (us)
+        {
+            PlayerData taker = TakerFor(kind);
+            string tname = taker != null ? taker.name : "Eksekutor kita";
+            int skill = taker != null ? (kind == 2 ? Attr(taker, 2) : Attr(taker, 1)) : 65;
+            double pGoal = kind == 0 ? 0.62 + skill * 0.003
+                         : kind == 1 ? 0.10 + skill * 0.0022
+                         : 0.08 + skill * 0.0018;
+            string label = kind == 0 ? "PENALTI untuk kita! " + tname + " maju sebagai eksekutor..."
+                         : kind == 1 ? "Tendangan bebas berbahaya, " + tname + " mengambilnya..."
+                         : "Sepak pojok, " + tname + " mengangkat bola ke kotak...";
+            if (rng.NextDouble() < pGoal)
+            {
+                PlayerData scorer = kind == 2 ? PickScorer() : taker;
+                OurGoal(scorer, kind == 0 ? "dari titik penalti" :
+                        kind == 1 ? "lewat tendangan bebas" : "menyambut corner " + tname);
+            }
+            else
+            {
+                statShotsUs++;
+                if (rng.NextDouble() < 0.5) statOnUs++;
+                Comment(label + (kind == 0 ? " GAGAL! Kiper lawan membaca arahnya!" : " Masih belum gol!"));
+            }
+        }
+        else
+        {
+            double pGoal = kind == 0 ? 0.72 : kind == 1 ? 0.20 : 0.16;
+            string label = kind == 0 ? "PENALTI untuk lawan! Wasit menunjuk titik putih..."
+                         : kind == 1 ? "Tendangan bebas lawan di posisi berbahaya..."
+                         : "Sepak pojok untuk lawan, bola melambung ke kotak kita...";
+            if (rng.NextDouble() < pGoal)
+                TheirGoal(kind == 0 ? "dari titik penalti" : kind == 1 ? "lewat tendangan bebas" : "dari sepak pojok");
+            else
+            {
+                statShotsThem++;
+                if (rng.NextDouble() < 0.5) statOnThem++;
+                Comment(label + " Selamat! Bola diamankan.");
+            }
+        }
+        UpdateStatsText();
     }
 
     string OpponentScorerName()
@@ -2511,33 +3304,20 @@ public class BosKlub : MonoBehaviour
             "Serangan lawan menembus lini tengah!"
         };
 
-        if (roll < 0.27) // peluang jadi gol
+        if (roll < 0.10) // pelanggaran -> kartu
         {
-            if (usAttack)
-            {
-                scoreUs++;
-                statShotsUs++; statOnUs++;
-                PlayerData scorer = PickScorer();
-                string scorerName = scorer != null ? scorer.name : "Pemain kita";
-                if (scorer != null) scorer.goals++;
-                RecordScorer(scorerName, data.clubs[0].name);
-                matchScorers.Add(scorerName + " " + Mathf.FloorToInt(matchMinute) + "'");
-                Comment("GOOOL! " + scorerName + " mencetak gol untuk " + data.clubs[0].name + "!");
-                ResetKickoff(false);
-            }
-            else
-            {
-                scoreThem++;
-                statShotsThem++; statOnThem++;
-                string scorerName = OpponentScorerName();
-                RecordScorer(scorerName, data.clubs[opponentIdx].name);
-                matchScorers.Add(scorerName + " " + Mathf.FloorToInt(matchMinute) + "'");
-                Comment("Gol " + scorerName + " untuk " + data.clubs[opponentIdx].name + ". Ayo balas!");
-                ResetKickoff(true);
-            }
-            UpdateScoreText();
+            CardEvent(rng.NextDouble() < (data.style == 2 ? 0.58 : 0.5));
         }
-        else if (roll < 0.60)
+        else if (roll < 0.23) // bola mati: penalti / tendangan bebas / corner
+        {
+            SetPieceEvent(usAttack);
+        }
+        else if (roll < 0.45) // peluang jadi gol
+        {
+            if (usAttack) OurGoal(PickScorer(), "mencetak gol");
+            else TheirGoal("mencetak gol");
+        }
+        else if (roll < 0.68)
         {
             if (usAttack)
             {
@@ -2552,7 +3332,7 @@ public class BosKlub : MonoBehaviour
                 Comment(themChances[rng.Next(themChances.Length)] + " Penyelamatan kiper!");
             }
         }
-        else if (roll < 0.80)
+        else if (roll < 0.86)
         {
             Comment(usAttack ? "Penguasaan bola di kaki kita, cari celah..."
                              : "Lawan menguasai bola, kita bertahan rapat.");
@@ -2604,47 +3384,8 @@ public class BosKlub : MonoBehaviour
         return goals;
     }
 
-    void EndMatch()
+    string PostMatchPlayers()
     {
-        if (matchEnded) return;
-        matchEnded = true;
-        matchRunning = false;
-        int weekPlayed = data.week;
-        List<string> weekResults = new List<string>();
-        foreach (int[] pair in FixturesForWeek(weekPlayed))
-        {
-            int hg, ag;
-            if (pair[0] == 0 || pair[1] == 0)
-            {
-                if (pair[0] == 0) { hg = scoreUs; ag = scoreThem; }
-                else { hg = scoreThem; ag = scoreUs; }
-            }
-            else
-            {
-                hg = SimGoals(data.clubs[pair[0]].strength + 1.5f, data.clubs[pair[1]].strength);
-                ag = SimGoals(data.clubs[pair[1]].strength, data.clubs[pair[0]].strength + 1.5f);
-                // pencetak gol laga lain dicatat ringkas untuk top skor
-                for (int g = 0; g < hg; g++)
-                    RecordScorer(OpponentScorerName(), data.clubs[pair[0]].name);
-                for (int g = 0; g < ag; g++)
-                    RecordScorer(OpponentScorerName(), data.clubs[pair[1]].name);
-            }
-            ApplyResult(pair[0], pair[1], hg, ag);
-            weekResults.Add(data.clubs[pair[0]].name + " " + hg + "-" + ag + " " +
-                data.clubs[pair[1]].name);
-        }
-        foreach (string r in weekResults)
-            data.resultsHistory.Add("Pekan " + weekPlayed + ": " + r);
-
-        // keuangan: hadiah + sponsor + stadion - gaji tim
-        int wageBill = 0;
-        foreach (PlayerData p in data.players) wageBill += p.wage;
-        int prize = (scoreUs > scoreThem ? 120 : scoreUs == scoreThem ? 60 : 25)
-            + data.sponsorIncome + (data.stadion - 1) * 15;
-        int net = prize - wageBill;
-        data.funds = Mathf.Max(0, data.funds + net);
-
-        // moral, kebugaran, cedera, perkembangan
         int moralDelta = scoreUs > scoreThem ? 6 : scoreUs == scoreThem ? 1 : -5;
         string injuryNews = "";
         foreach (PlayerData p in data.players)
@@ -2683,6 +3424,194 @@ public class BosKlub : MonoBehaviour
             p.wage = WageFor(p.rating);
         }
 
+        // skorsing yang sudah dijalani laga ini berkurang
+        foreach (PlayerData p in suspendedAtStart)
+            if (!matchXI.Contains(p)) p.suspended = Mathf.Max(0, p.suspended - 1);
+        FinalizeRatings();
+        return injuryNews;
+    }
+
+    void FinalizeRatings()
+    {
+        bool win = scoreUs > scoreThem;
+        List<PlayerData> rated = new List<PlayerData>(matchXI);
+        foreach (PlayerData p in data.players)
+            if (matchRatings.ContainsKey(p.name) && !rated.Contains(p)) rated.Add(p);
+        foreach (PlayerData p in rated)
+        {
+            float r;
+            if (!matchRatings.TryGetValue(p.name, out r)) r = 6.5f;
+            if (win) r += 0.3f;
+            if (scoreThem == 0 && (p.pos == "GK" || p.pos == "DF")) r += 0.4f;
+            r = Mathf.Clamp(r, 6.0f, 10.0f);
+            matchRatings[p.name] = r;
+            p.ratingSum += r;
+            p.ratingCount++;
+        }
+    }
+
+    string TopRatingsText()
+    {
+        List<KeyValuePair<string, float>> list =
+            new List<KeyValuePair<string, float>>(matchRatings);
+        list.Sort(delegate (KeyValuePair<string, float> a, KeyValuePair<string, float> b)
+        { return b.Value.CompareTo(a.Value); });
+        string t = "";
+        for (int i = 0; i < list.Count && i < 3; i++)
+            t += (i > 0 ? "  •  " : "Nilai terbaik: ") + ShortName(list[i].Key) + " " +
+                 list[i].Value.ToString("0.0");
+        return t;
+    }
+
+    void EndCupMatch()
+    {
+        int wageBill = 0;
+        foreach (PlayerData p in data.players) wageBill += p.wage;
+        int roundPrize = data.cupRound == 3 ? 300 : data.cupRound == 2 ? 180 :
+                         data.cupRound == 1 ? 120 : 70;
+        int prize = (scoreUs > scoreThem ? roundPrize : scoreUs == scoreThem ? roundPrize / 2 : 30)
+            + data.sponsorIncome + (data.stadion - 1) * 15;
+        data.funds = Mathf.Max(0, data.funds + prize - wageBill);
+        int loanPaid = PayLoanWeekly();
+        string injuryNews = PostMatchPlayers();
+        bool win = scoreUs > scoreThem, draw = scoreUs == scoreThem;
+        data.boardTrust = Mathf.Clamp(data.boardTrust + (win ? 6 : draw ? 1 : -5), 0, 100);
+        data.cupHistory.Add(CupRoundName(data.cupRound) + ": " + data.clubs[0].name + " " +
+            scoreUs + "-" + scoreThem + " " + data.clubs[opponentIdx].name +
+            (draw ? " (adu penalti)" : ""));
+        lastMatchSummary = "Piala " + CupRoundName(data.cupRound) + ": " +
+            (win ? "MENANG" : draw ? "SERI" : "KALAH") + " " + scoreUs + "-" + scoreThem +
+            " vs " + data.clubs[opponentIdx].name;
+        if (draw)
+        {
+            Save();
+            ShowShootout(prize, wageBill, injuryNews);
+            return;
+        }
+        AdvanceCup(win ? 0 : opponentIdx);
+        if (!data.cupAlive && data.cupRound < 4)
+            data.news = injuryNews + "Langkah piala terhenti di " +
+                        CupRoundName(Mathf.Max(0, data.cupRound - 1)) + ". Fokus ke liga!";
+        else if (data.cupRound < 4)
+            data.news = injuryNews + "Lolos ke " + CupRoundName(data.cupRound) + " Piala Nusantara!";
+        if (loanPaid > 0) data.news += " Cicilan bank -" + loanPaid + " jt.";
+        CheckFired();
+        Save();
+        ShowResult(win ? "MENANG" : "KALAH", prize, wageBill, false);
+    }
+
+    void ShowShootout(int prize, int wageBill, string injuryNews)
+    {
+        screen = "shootout";
+        shootUs = 0; shootThem = 0; shootRound = 0; shootLog = "";
+        OpaqueScreen();
+        Header("ADU PENALTI", null);
+        Label(uiRoot, "Skor imbang " + scoreUs + "-" + scoreThem + ". Lima penendang tiap tim.\n" +
+            "Eksekutor pertama: " + data.penTaker,
+            0.05f, 0.78f, 0.95f, 0.915f, 44, Emas, TextAnchor.MiddleCenter, true);
+        CardPanel(uiRoot, 0.05f, 0.30f, 0.95f, 0.76f, Card);
+        Text log = Label(uiRoot, "Tekan TENDANG untuk memulai...", 0.08f, 0.32f, 0.92f, 0.74f,
+            42, Putih, TextAnchor.UpperCenter, false);
+        Text score = Label(uiRoot, data.clubs[0].name + "  0 - 0  " + data.clubs[opponentIdx].name,
+            0.05f, 0.20f, 0.95f, 0.29f, 48, Emas, TextAnchor.MiddleCenter, true);
+        MakeButton(uiRoot, "TENDANG", 0.14f, 0.055f, 0.86f, 0.165f, Emas, HijauGelap, 56,
+            delegate
+            {
+                if (shootRound >= 5 && shootUs != shootThem) return;
+                shootRound++;
+                List<PlayerData> takers = new List<PlayerData>();
+                PlayerData first = TakerFor(0);
+                if (first != null) takers.Add(first);
+                foreach (PlayerData p in matchXI)
+                    if (p.pos != "GK" && !takers.Contains(p)) takers.Add(p);
+                PlayerData taker = takers.Count > 0 ? takers[(shootRound - 1) % takers.Count] : null;
+                int skill = taker != null ? Attr(taker, 1) : 65;
+                bool goalUs = rng.NextDouble() < 0.55 + skill * 0.0035;
+                bool goalThem = rng.NextDouble() < 0.72;
+                if (goalUs) shootUs++;
+                if (goalThem) shootThem++;
+                shootLog += "Ronde " + shootRound + ": " + (taker != null ? taker.name : "Kita") +
+                    (goalUs ? " GOL!" : " gagal!") + "  •  Lawan " + (goalThem ? "GOL" : "gagal") + "\n";
+                log.text = shootLog;
+                score.text = data.clubs[0].name + "  " + shootUs + " - " + shootThem + "  " +
+                             data.clubs[opponentIdx].name;
+                bool decided = (shootRound >= 5 && shootUs != shootThem) ||
+                    (shootRound < 5 && Math.Abs(shootUs - shootThem) > 5 - shootRound);
+                if (decided)
+                {
+                    bool win = shootUs > shootThem;
+                    AdvanceCup(win ? 0 : opponentIdx);
+                    data.news = injuryNews + (win
+                        ? "Menang adu penalti " + shootUs + "-" + shootThem + "! Lolos piala!"
+                        : "Kalah adu penalti " + shootUs + "-" + shootThem + ". Piala berakhir.");
+                    if (win) data.boardTrust = Mathf.Clamp(data.boardTrust + 4, 0, 100);
+                    CheckFired();
+                    Save();
+                    ShowResult(win ? "MENANG" : "KALAH", prize, wageBill, false);
+                }
+            });
+    }
+
+    void CheckFired()
+    {
+        if (data.boardTrust > 0 || data.pendingFired) return;
+        data.pendingFired = true;
+        // tawaran penyelamat: klub terlemah selain kita
+        int weakest = -1;
+        for (int i = 1; i < data.clubs.Count; i++)
+            if (weakest < 0 || data.clubs[i].strength < data.clubs[weakest].strength) weakest = i;
+        data.pendingOfferClub = weakest;
+        data.pendingOfferFunds = 350;
+        data.pendingOfferTarget = 9;
+        data.careerHistory.Add("Musim " + data.season + ": DIPECAT " + data.clubs[0].name +
+            " (kepercayaan direksi habis).");
+        data.reputation = Mathf.Clamp(data.reputation - 12, 0, 100);
+    }
+
+    void EndMatch()
+    {
+        if (matchEnded) return;
+        matchEnded = true;
+        matchRunning = false;
+        if (matchIsCup) { EndCupMatch(); return; }
+        int weekPlayed = data.week;
+        List<string> weekResults = new List<string>();
+        foreach (int[] pair in FixturesForWeek(weekPlayed))
+        {
+            int hg, ag;
+            if (pair[0] == 0 || pair[1] == 0)
+            {
+                if (pair[0] == 0) { hg = scoreUs; ag = scoreThem; }
+                else { hg = scoreThem; ag = scoreUs; }
+            }
+            else
+            {
+                hg = SimGoals(data.clubs[pair[0]].strength + 1.5f, data.clubs[pair[1]].strength);
+                ag = SimGoals(data.clubs[pair[1]].strength, data.clubs[pair[0]].strength + 1.5f);
+                // pencetak gol laga lain dicatat ringkas untuk top skor
+                for (int g = 0; g < hg; g++)
+                    RecordScorer(OpponentScorerName(), data.clubs[pair[0]].name);
+                for (int g = 0; g < ag; g++)
+                    RecordScorer(OpponentScorerName(), data.clubs[pair[1]].name);
+            }
+            ApplyResult(pair[0], pair[1], hg, ag);
+            weekResults.Add(data.clubs[pair[0]].name + " " + hg + "-" + ag + " " +
+                data.clubs[pair[1]].name);
+        }
+        foreach (string r in weekResults)
+            data.resultsHistory.Add("Pekan " + weekPlayed + ": " + r);
+
+        // keuangan: hadiah + sponsor + stadion - gaji tim
+        int wageBill = 0;
+        foreach (PlayerData p in data.players) wageBill += p.wage;
+        int prize = (scoreUs > scoreThem ? 120 : scoreUs == scoreThem ? 60 : 25)
+            + data.sponsorIncome + (data.stadion - 1) * 15;
+        int net = prize - wageBill;
+        data.funds = Mathf.Max(0, data.funds + net);
+        int loanPaid = PayLoanWeekly();
+        net -= loanPaid;
+
+        string injuryNews = PostMatchPlayers();
         // kepercayaan direksi vs ekspektasi lawan
         bool win = scoreUs > scoreThem, draw = scoreUs == scoreThem;
         int trustDelta = win ? 7 : draw ? 1 : -7;
@@ -2699,6 +3628,8 @@ public class BosKlub : MonoBehaviour
         lastMatchSummary = "Pekan " + weekPlayed + ": " + resultWord + " " + scoreUs + "-" + scoreThem +
             " vs " + data.clubs[opponentIdx].name + "  (" + (net >= 0 ? "+" : "") + net + " jt)";
 
+        if (loanPaid > 0) data.news += " Cicilan bank -" + loanPaid + " jt.";
+        CheckFired();
         pendingSeasonNote = "";
         bool seasonDone = weekPlayed >= 11;
         if (seasonDone) FinishSeason();
@@ -2719,11 +3650,49 @@ public class BosKlub : MonoBehaviour
         }
         else if (pos >= 11) { pendingSeasonNote = "Finis posisi " + pos + ". Degradasi, bangkit lagi!"; }
         else { pendingSeasonNote = "Finis posisi " + pos + ". Juara: " + champ + "."; data.funds += 100; }
-        data.boardTrust = Mathf.Clamp(data.boardTrust + (pos <= data.boardTarget ? 12 : -12), 5, 100);
-        if (data.boardTrust < 20)
+        // arsip musim + reputasi + trofi liga
+        SeasonRecord rec = new SeasonRecord();
+        rec.season = data.season;
+        rec.club = data.clubs[0].name;
+        rec.position = pos;
+        rec.champion = champ;
+        rec.cupWinner = string.IsNullOrEmpty(data.cupWinner) ? "-" : data.cupWinner;
+        PlayerData top = null;
+        foreach (PlayerData p in data.players)
+            if (top == null || p.goals > top.goals) top = p;
+        rec.note = top != null && top.goals > 0
+            ? "Top skor kita: " + top.name + " " + top.goals + " gol, " + top.assists + " assist."
+            : "Belum ada pencetak gol menonjol.";
+        data.seasonRecords.Add(rec);
+        if (pos == 1)
+        {
+            data.trophies++;
+            data.trophyCabinet.Add("Juara Liga Musim " + data.season);
+        }
+        data.reputation = Mathf.Clamp(data.reputation +
+            (pos == 1 ? 10 : pos <= 3 ? 6 : pos <= data.boardTarget ? 3 : pos >= 11 ? -8 : -3), 0, 100);
+        data.careerHistory.Add("Musim " + data.season + ": " + data.clubs[0].name +
+            " finis #" + pos + " (reputasi " + data.reputation + ").");
+        data.boardTrust = Mathf.Clamp(data.boardTrust + (pos <= data.boardTarget ? 12 : -12), 0, 100);
+        CheckFired();
+        if (!data.pendingFired && data.boardTrust < 20)
         {
             pendingSeasonNote += " Direksi memberi kesempatan terakhir!";
             data.boardTrust = 35;
+        }
+        // tawaran klub lain: posisi bagus / kepercayaan tinggi
+        if (!data.pendingFired && (pos <= 6 || data.boardTrust >= 75))
+        {
+            int best = -1;
+            for (int i = 1; i < data.clubs.Count; i++)
+                if (data.clubs[i].strength > data.clubs[0].strength &&
+                    (best < 0 || data.clubs[i].strength > data.clubs[best].strength)) best = i;
+            if (best > 0 && rng.NextDouble() < 0.75)
+            {
+                data.pendingOfferClub = best;
+                data.pendingOfferFunds = 300 + data.clubs[best].strength * 8;
+                data.pendingOfferTarget = data.clubs[best].strength >= 75 ? 3 : 5;
+            }
         }
         data.season++;
         data.week = 1;
@@ -2738,6 +3707,10 @@ public class BosKlub : MonoBehaviour
         {
             p.age++;
             p.goals = 0;
+            p.assists = 0;
+            p.yellow = 0;
+            p.red = 0;
+            p.suspended = 0;
             p.fitness = 92;
             p.injuredWeeks = 0;
             p.moral = 70;
@@ -2750,7 +3723,116 @@ public class BosKlub : MonoBehaviour
             p.value = ValueFor(p.rating, p.age);
         }
         data.scorers.Clear();
+        InitCup();
+        EnsureTakers();
         GenerateMarket();
+    }
+
+    void ShowOffer()
+    {
+        screen = "offer";
+        OpaqueScreen();
+        Header(data.pendingFired ? "DIPECAT!" : "TAWARAN KLUB", null);
+        int idx = data.pendingOfferClub;
+        if (idx <= 0 || idx >= data.clubs.Count) { ShowMarkas(); return; }
+        ClubData club = data.clubs[idx];
+        CardPanel(uiRoot, 0.05f, 0.42f, 0.95f, 0.90f, Card);
+        Label(uiRoot, data.pendingFired
+                ? "Direksi " + data.clubs[0].name + " memecatmu.\nTapi karier belum berakhir!"
+                : club.name + " menginginkanmu jadi bos mereka!",
+            0.08f, 0.76f, 0.92f, 0.885f, 48, Emas, TextAnchor.MiddleCenter, true);
+        Label(uiRoot, club.name + "  •  Kekuatan " + club.strength +
+            "\nDana awal " + MoneyText(data.pendingOfferFunds) +
+            "\nTarget direksi: " + data.pendingOfferTarget + " besar" +
+            "\nReputasimu: " + data.reputation + "/100" +
+            (data.pendingFired ? "" : "\nMenolak = kepercayaan direksi sekarang naik."),
+            0.08f, 0.45f, 0.92f, 0.75f, 44, Putih, TextAnchor.MiddleCenter, false);
+        MakeButton(uiRoot, "TERIMA — PINDAH KLUB", 0.10f, 0.27f, 0.90f, 0.37f,
+            Emas, HijauGelap, 48, delegate { AcceptOffer(); });
+        if (!data.pendingFired)
+            MakeButton(uiRoot, "TOLAK, SETIA DI SINI", 0.10f, 0.15f, 0.90f, 0.24f,
+                Hijau, Putih, 46, delegate
+                {
+                    data.pendingOfferClub = -1;
+                    data.boardTrust = Mathf.Clamp(data.boardTrust + 8, 0, 100);
+                    data.news = "Bos menolak tawaran " + club.name + ". Suporter makin cinta!";
+                    Save(); ShowMarkas();
+                });
+        else
+            Label(uiRoot, "Klub penyelamat ini satu-satunya jalan melanjutkan karier.",
+                0.05f, 0.16f, 0.95f, 0.24f, 38, TeksLembut, TextAnchor.MiddleCenter, false);
+    }
+
+    List<PlayerData> GenerateSquad(int strength)
+    {
+        List<PlayerData> squad = new List<PlayerData>();
+        string[] poss = { "GK", "GK", "DF", "DF", "DF", "DF", "DF", "DF",
+                          "MF", "MF", "MF", "MF", "MF", "MF", "FW", "FW", "FW", "FW" };
+        HashSet<string> used = new HashSet<string>();
+        for (int i = 0; i < poss.Length; i++)
+        {
+            PlayerData p = new PlayerData();
+            int guard = 0;
+            do
+            {
+                p.name = MarketFirst[rng.Next(MarketFirst.Length)] + " " +
+                         MarketLast[rng.Next(MarketLast.Length)];
+            } while (used.Contains(p.name) && guard++ < 30);
+            if (used.Contains(p.name)) p.name += " " + (i + 1);
+            used.Add(p.name);
+            p.pos = poss[i];
+            p.rating = Mathf.Clamp(strength + rng.Next(-6, 7), 52, 90);
+            p.age = 19 + rng.Next(0, 15);
+            p.moral = 70;
+            p.fitness = 90;
+            NormalizePlayer(p);
+            squad.Add(p);
+        }
+        return squad;
+    }
+
+    void AcceptOffer()
+    {
+        int idx = data.pendingOfferClub;
+        if (idx <= 0 || idx >= data.clubs.Count) { ShowMarkas(); return; }
+        string oldClub = data.clubs[0].name;
+        // tukar posisi klub: jadwal/klasemen/bracket tetap utuh (indeks piala diremap)
+        ClubData tmp = data.clubs[0];
+        data.clubs[0] = data.clubs[idx];
+        data.clubs[idx] = tmp;
+        for (int i = 0; i < data.cupPairs.Count; i++)
+        {
+            int a, b;
+            if (!ParsePair(data.cupPairs[i], out a, out b)) continue;
+            if (a == 0) a = idx; else if (a == idx) a = 0;
+            if (b == 0) b = idx; else if (b == idx) b = 0;
+            data.cupPairs[i] = a + "-" + b;
+        }
+        for (int i = 0; i < data.cupBye.Count; i++)
+        {
+            if (data.cupBye[i] == 0) data.cupBye[i] = idx;
+            else if (data.cupBye[i] == idx) data.cupBye[i] = 0;
+        }
+        RefreshCupPending();
+        data.players = GenerateSquad(data.clubs[0].strength);
+        data.funds = data.pendingOfferFunds;
+        data.boardTarget = data.pendingOfferTarget;
+        data.boardTrust = 60;
+        data.stadion = data.clubs[0].strength >= 75 ? 3 : data.clubs[0].strength >= 70 ? 2 : 1;
+        data.akademi = 1; data.klinik = 1;
+        data.sponsor = "Belum ada"; data.sponsorIncome = 0;
+        data.loanBalance = 0; data.loanWeekly = 0;
+        data.penTaker = ""; data.fkTaker = ""; data.cornerTaker = "";
+        EnsureTakers();
+        data.careerHistory.Add("Musim " + data.season + ": pindah dari " + oldClub +
+            " ke " + data.clubs[0].name + ".");
+        data.news = "Era baru! Bos resmi menangani " + data.clubs[0].name +
+                    ". Target: " + data.boardTarget + " besar.";
+        data.pendingOfferClub = -1;
+        data.pendingFired = false;
+        GenerateMarket();
+        Save();
+        ShowMarkas();
     }
 
     void ShowResult(string resultWord, int prize, int wageBill, bool seasonDone)
@@ -2768,8 +3850,13 @@ public class BosKlub : MonoBehaviour
             "  •  Tepat " + statOnUs + "-" + statOnThem + "\n";
         if (matchScorers.Count > 0)
             detail += "Gol: " + string.Join(", ", matchScorers.ToArray()) + "\n";
+        detail += "Kartu kuning " + matchCardsUs + "-" + matchCardsThem +
+            "  •  Merah " + matchRedUs + "-" + matchRedThem + "\n";
+        string topR = TopRatingsText();
+        if (topR.Length > 0) detail += topR + "\n";
         detail += "Hadiah " + MoneyText(prize) + "  •  Gaji -" + MoneyText(wageBill) +
-            "  •  Dana " + FundsText() + "\nPosisi klasemen: " + OurPosition() +
+            "  •  Dana " + FundsText() + "\n" +
+            (matchIsCup ? "Piala Nusantara" : "Posisi klasemen: " + OurPosition()) +
             "  •  Direksi " + data.boardTrust + "%";
         if (seasonDone)
             detail += "\n" + pendingSeasonNote + "\nMusim " + data.season + " dimulai!";
@@ -2886,6 +3973,7 @@ public class BosKlub : MonoBehaviour
         }
         data.news = note;
         Save();
-        ShowMarkas();
+        if (data.pendingOfferClub > 0) ShowOffer();
+        else ShowMarkas();
     }
 }
