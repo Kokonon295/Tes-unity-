@@ -1,10 +1,15 @@
-# BOS KLUB — Bos Tim Bola v1.0.0
+# BOS KLUB — Bos Tim Bola v1.1.0
 
 Game manajer bola 2D pribadi, referensi tunggal LigaFoot Manager.
 **Full free + offline penuh**: nol paywall, nol login, nol server, nol iklan/token.
 Semua fitur terbuka selamanya. Unity 6000.3.30f1, Android ARMv7 (armeabi-v7a), portrait.
 
-## Fitur v1.0.0
+## Fitur v1.1.0 (rombak visual total ala LigaFoot)
+- Ilustrasi stadion prosedural 1080x1350, ikon garis satu keluarga, logo perisai berlapis
+- Margin aman 36px + teks auto-fit, header bersih, kartu gradien berbayangan
+- Layar laga: ring menit progres, kartu kejadian berikon, tab bergaris aksen
+
+## Fitur dasar
 - Menu latar stadion 2D, badge Full Free • Offline
 - Pilih liga + klub: Liga Nusantara 12 klub + Liga Eropa Mini 12 klub (fiktif)
 - Markas hub: header klub, kartu laga berikutnya, grid menu, koran klub
